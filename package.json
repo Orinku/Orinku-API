@@ -1,0 +1,31 @@
+{
+  "name": "orinku-meta",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Orinku meta backend: reads the AniList indexer DB and the AniLink DB (each on its own server), keeps a slim title_card table in its own DB, and serves the React app.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "check": "tsx src/check.ts",
+    "sync": "tsx src/sync/run.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/migrate.ts",
+    "test": "tsx test/card.test.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.0",
+    "dotenv": "^16.4.0",
+    "drizzle-orm": "^0.36.0",
+    "hono": "^4.6.0",
+    "postgres": "^3.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "drizzle-kit": "^0.28.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
