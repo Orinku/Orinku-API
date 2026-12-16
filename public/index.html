@@ -18,9 +18,8 @@
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:500 1rem/1.6 Quicksand, system-ui, sans-serif; }
   main { max-width:56rem; margin:0 auto; padding:2.5rem 1.25rem 4rem; }
-  header { display:grid; grid-template-columns:1fr minmax(0,19rem); gap:2rem; align-items:center; min-height:22rem; }
   header img { width:100%; height:auto; display:block; }
-  h1 { margin:0 0 1rem; width:min(100%,22rem); }
+  h1 { margin:0 0 2rem; }
   p { margin:0 0 1rem; color:var(--soft); max-width:32rem; }
   #status { display:flex; align-items:center; gap:.6rem; color:var(--ink); }
   #status::before { content:""; width:.7rem; height:.7rem; border-radius:50%; background:var(--dot,#8a8f9e); flex:none; }
@@ -34,8 +33,6 @@
   a:focus-visible, input:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
   footer { margin-top:3rem; color:var(--soft); }
   @media (max-width:40rem) {
-    header { grid-template-columns:1fr; gap:1rem; }
-    header picture:last-child { order:-1; width:11rem; }
     li { grid-template-columns:1fr; }
   }
 </style>
@@ -43,12 +40,9 @@
 <body>
 <main>
   <header>
-    <div>
-      <h1><picture><source srcset="/title.w.png" media="(prefers-color-scheme: dark)"><img src="/title.b.png" alt="Orinku" width="640" height="218"></picture></h1>
-      <p>The API behind Orinku. Home sections, anime details and episode lists, ready to render as JSON.</p>
-      <p id="status" role="status">Checking status…</p>
-    </div>
-    <picture><source srcset="/logo.w.png" media="(prefers-color-scheme: dark)"><img src="/logo.b.png" alt="" width="720" height="642"></picture>
+    <h1><picture><source srcset="/hero.w.png" media="(prefers-color-scheme: dark)"><img src="/hero.b.png" alt="Orinku API" width="1400" height="436"></picture></h1>
+    <p>The API behind Orinku. Home sections, anime details and episode lists, ready to render as JSON.</p>
+    <p id="status" role="status">Checking status…</p>
   </header>
 
   <h2>Endpoints</h2>
@@ -61,7 +55,7 @@
     <li><a href="/health">/health</a><span>Status of the three databases.</span></li>
     <li><a href="/health/live">/health/live</a><span>Server uptime, with no database queries.</span></li>
   </ul>
-  <footer>orinku-meta</footer>
+  <footer><picture><source srcset="/logo.w.png" media="(prefers-color-scheme: dark)"><img src="/logo.b.png" alt="" width="72" height="64"></picture><br>orinku-meta</footer>
 </main>
 <script>
   const input = document.getElementById('id');

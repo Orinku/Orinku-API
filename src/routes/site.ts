@@ -12,8 +12,8 @@ const assets: Record<string, string> = {
   'icon-512.png': 'image/png',
   'logo.w.png': 'image/png',
   'logo.b.png': 'image/png',
-  'title.w.png': 'image/png',
-  'title.b.png': 'image/png',
+  'hero.w.png': 'image/png',
+  'hero.b.png': 'image/png',
   'site.webmanifest': 'application/manifest+json'
 };
 

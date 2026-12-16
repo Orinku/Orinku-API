@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/hero.w.png">
+    <img src="public/hero.b.png" alt="Orinku API" width="720">
+  </picture>
+</p>
+
 # orinku-meta
 
 The backend the Orinku React app talks to. It sits in front of two databases you already
