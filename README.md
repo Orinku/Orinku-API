@@ -5,13 +5,13 @@
   </picture>
 </p>
 
-# orinku-meta
+# Orinku API
 
 The backend the Orinku React app talks to. It sits in front of two databases you already
 have, **each of which can live on a different server**, and serves ready-to-render JSON.
 
 ```
-React app ──► orinku-meta (Hono + TypeScript)
+React app ──► Orinku API (Hono + TypeScript)
                 ├─ META database      read/write   users later; today: title_card, sync_state
                 ├─ INDEXER database   read-only    AniList catalog  (anilist_catalog)
                 └─ ANILINK database   read-only    artworks/episodes (anime)

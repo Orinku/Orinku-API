@@ -1,8 +1,8 @@
 {
-  "name": "orinku-meta",
+  "name": "orinku-api",
   "version": "0.1.0",
   "private": true,
-  "description": "Orinku meta backend: reads the AniList indexer DB and the AniLink DB (each on its own server), keeps a slim title_card table in its own DB, and serves the React app.",
+  "description": "Orinku API: reads the AniList indexer DB and the AniLink DB (each on its own server), keeps a slim title_card table in its own DB, and serves the React app.",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {

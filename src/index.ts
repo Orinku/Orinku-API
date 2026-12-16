@@ -18,7 +18,7 @@ for (const [name, adapter] of [['indexer', indexer], ['anilink', anilink]] as co
 }
 
 const server = serve({ fetch: app.fetch, port: Config.port }, (info) => {
-  console.log(`orinku-meta listening on :${info.port}`);
+  console.log(`orinku-api listening on :${info.port}`);
 });
 startScheduler();
 

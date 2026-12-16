@@ -1,8 +1,8 @@
 /**
- * Orinku keep-alive: a Cloudflare Worker that pings orinku-meta on a Cron Trigger.
+ * Orinku keep-alive: a Cloudflare Worker that pings Orinku API on a Cron Trigger.
  *
  * Variables (Worker > Settings > Variables and Secrets):
- *   TARGET_URL  required. Base URL, e.g. https://orinku-meta.onrender.com
+ *   TARGET_URL  required. Base URL, e.g. https://orinku-api.onrender.com
  *               Several services can be listed, separated by commas.
  *   PING_PATH   optional. Default /health/live (no database queries).
  *               Use /health to check all three databases on every ping.
@@ -29,7 +29,7 @@ async function pingOnce(url) {
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     const body = await res.json().catch(() => null);
-    // orinku-meta reports "degraded" (HTTP 200) when a source database is unreachable.
+    // Orinku API reports "degraded" (HTTP 200) when a source database is unreachable.
     return { url, ok: res.ok, http: res.status, status: body?.status ?? null, ms: Date.now() - started };
   } catch (error) {
     return { url, ok: false, http: null, status: null, ms: Date.now() - started, error: error.message };

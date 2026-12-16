@@ -1,10 +1,10 @@
 # Orinku keep-alive (Cloudflare Worker)
 
-Pings `orinku-meta` every 10 minutes so a host that sleeps idle services keeps it running.
+Pings Orinku API every 10 minutes so a host that sleeps idle services keeps it running.
 That also keeps the card sync running, because the sync scheduler lives inside the server process.
 Everything below is done in the Cloudflare web dashboard. No CLI is needed.
 
-## 1. Redeploy orinku-meta
+## 1. Redeploy Orinku API
 
 This version adds `GET /health/live`, which answers without touching a database.
 Redeploy, then open `https://YOUR-APP/health/live`. You should see `{"status":"ok","uptime":...}`.
@@ -59,7 +59,7 @@ A new or changed trigger can take up to 15 minutes to take effect.
 With `/health`, a source database being down shows as `"status": "degraded"` with HTTP 200.
 It is logged as an error, but the run is not marked as failed.
 
-## If orinku-meta is on Render's free plan
+## If Orinku API is on Render's free plan
 
 Free web services sleep after 15 minutes without traffic, so a 10-minute ping is frequent enough.
 Each workspace gets 750 free instance hours a month, shared by all its free services. One service
@@ -71,6 +71,6 @@ until the next month.
 | Result | Fix |
 |---|---|
 | `TARGET_URL is not set` | Add the variable in step 3 and deploy |
-| `"http": 404` | orinku-meta isn't redeployed yet, or `TARGET_URL` is wrong |
+| `"http": 404` | Orinku API isn't redeployed yet, or `TARGET_URL` is wrong |
 | `"http": 503` with `/health` | The meta database is down |
 | Timeout error | The app is crashed or suspended. Check your host's logs |
