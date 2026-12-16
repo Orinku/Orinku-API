@@ -4,6 +4,7 @@ import { Config } from './config.js';
 import { anime } from './routes/anime.js';
 import { health } from './routes/health.js';
 import { home } from './routes/home.js';
+import { site } from './routes/site.js';
 
 export const app = new Hono();
 
@@ -15,9 +16,7 @@ app.use(
   })
 );
 
-app.get('/', (c) =>
-  c.json({ name: 'orinku-meta', endpoints: ['/health', '/health/live', '/v1/home', '/v1/anime/:anilistId', '/v1/anime/:anilistId/episodes'] })
-);
+app.route('/', site);
 app.route('/health', health);
 app.route('/v1/home', home);
 app.route('/v1/anime', anime);

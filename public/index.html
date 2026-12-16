@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orinku API</title>
+<meta name="description" content="The API behind Orinku: home sections, anime details and episodes as JSON.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#fff; --ink:#11131a; --soft:#5b6070; --line:#e4e6ec; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#11131a; --ink:#f7f8fb; --soft:#a5aaba; --line:#2a2e3b; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:500 1rem/1.6 Quicksand, system-ui, sans-serif; }
+  main { max-width:56rem; margin:0 auto; padding:2.5rem 1.25rem 4rem; }
+  header { display:grid; grid-template-columns:1fr minmax(0,19rem); gap:2rem; align-items:center; min-height:22rem; }
+  header img { width:100%; height:auto; display:block; }
+  h1 { margin:0 0 1rem; width:min(100%,22rem); }
+  p { margin:0 0 1rem; color:var(--soft); max-width:32rem; }
+  #status { display:flex; align-items:center; gap:.6rem; color:var(--ink); }
+  #status::before { content:""; width:.7rem; height:.7rem; border-radius:50%; background:var(--dot,#8a8f9e); flex:none; }
+  h2 { font-size:1.4rem; margin:3rem 0 .5rem; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:grid; grid-template-columns:minmax(0,17rem) 1fr; gap:.25rem 1.5rem; padding:1rem 0; border-top:1px solid var(--line); }
+  li a { color:var(--ink); font-weight:700; overflow-wrap:anywhere; text-underline-offset:.25em; }
+  li span { color:var(--soft); }
+  label { display:flex; gap:.75rem; align-items:center; margin:.5rem 0 1rem; }
+  input { width:8rem; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:.35rem 1rem; }
+  a:focus-visible, input:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+  footer { margin-top:3rem; color:var(--soft); }
+  @media (max-width:40rem) {
+    header { grid-template-columns:1fr; gap:1rem; }
+    header picture:last-child { order:-1; width:11rem; }
+    li { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1><picture><source srcset="/title.w.png" media="(prefers-color-scheme: dark)"><img src="/title.b.png" alt="Orinku" width="640" height="218"></picture></h1>
+      <p>The API behind Orinku. Home sections, anime details and episode lists, ready to render as JSON.</p>
+      <p id="status" role="status">Checking status…</p>
+    </div>
+    <picture><source srcset="/logo.w.png" media="(prefers-color-scheme: dark)"><img src="/logo.b.png" alt="" width="720" height="642"></picture>
+  </header>
+
+  <h2>Endpoints</h2>
+  <p>All are <code>GET</code> requests. Anime are identified by their AniList id.</p>
+  <label>AniList id <input id="id" type="number" min="1" value="1" inputmode="numeric"></label>
+  <ul>
+    <li><a href="/v1/home">/v1/home</a><span>Spotlight, seasonal, trending, popular, most rated and upcoming. Accepts <code>perPage</code>, <code>season</code> and <code>year</code>.</span></li>
+    <li><a data-path="/v1/anime/{id}" href="/v1/anime/1">/v1/anime/1</a><span>Titles, scores, genres, studios, artwork, relations and characters.</span></li>
+    <li><a data-path="/v1/anime/{id}/episodes" href="/v1/anime/1/episodes">/v1/anime/1/episodes</a><span>Episode numbers, titles, air dates, images and runtimes.</span></li>
+    <li><a href="/health">/health</a><span>Status of the three databases.</span></li>
+    <li><a href="/health/live">/health/live</a><span>Server uptime, with no database queries.</span></li>
+  </ul>
+  <footer>orinku-meta</footer>
+</main>
+<script>
+  const input = document.getElementById('id');
+  input.addEventListener('input', () => {
+    const id = /^[1-9]\d*$/.test(input.value) ? input.value : '1';
+    for (const a of document.querySelectorAll('[data-path]')) {
+      a.textContent = a.dataset.path.replace('{id}', id);
+      a.setAttribute('href', a.textContent);
+    }
+  });
+  const status = document.getElementById('status');
+  const show = (text, color) => { status.textContent = text; status.style.setProperty('--dot', color); };
+  fetch('/health', { signal: AbortSignal.timeout(15000) })
+    .then((r) => r.json())
+    .then((h) => {
+      if (h.status === 'ok') show('All systems working', '#22a565');
+      else if (h.status === 'degraded') show('Working, but a data source is unreachable', '#d99a00');
+      else show('The service is down', '#d64545');
+    })
+    .catch(() => show('Status could not be checked', '#8a8f9e'));
+</script>
+</body>
+</html>

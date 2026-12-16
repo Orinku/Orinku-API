@@ -62,6 +62,11 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS anime_anilist_idx ON anime (anilist_id);
 Add `?sslmode=require` to a connection string when the provider needs TLS. All three connections run
 with prepared statements off, so they work through transaction-mode poolers (PgBouncer, Supavisor...).
 
+## Landing page and icons
+
+Opening `/` in a browser shows a landing page; other clients still get the JSON index. The page, logos,
+favicons and web manifest are in `public/`, so deploy that folder together with `dist/`.
+
 ## API
 
 All JSON, all `GET`. The AniList id is the id everywhere.
