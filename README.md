@@ -5,130 +5,108 @@
   </picture>
 </p>
 
-# Orinku API
+<p align="center">
+  <img alt="Node.js 20 or newer" src="https://img.shields.io/badge/Node.js-%E2%89%A5%2020-339933?style=flat-square&logo=nodedotjs&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white">
+  <img alt="Hono" src="https://img.shields.io/badge/Hono-4-E36002?style=flat-square&logo=hono&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-3%20databases-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+  <img alt="Drizzle ORM" src="https://img.shields.io/badge/Drizzle-ORM-C5F74F?style=flat-square&logo=drizzle&logoColor=black">
+  <img alt="Source databases are read only" src="https://img.shields.io/badge/Source%20databases-read--only-2EA44F?style=flat-square">
+  <img alt="Works on separate servers" src="https://img.shields.io/badge/Works%20across-separate%20servers-8A63D2?style=flat-square">
+</p>
 
-The backend the Orinku React app talks to. It sits in front of two databases you already
-have, **each of which can live on a different server**, and serves ready-to-render JSON.
+# 🦊 Orinku API
+
+🎌 The backend for the Orinku app. It reads two existing databases and serves anime data as JSON.
 
 ```
-React app ──► Orinku API (Hono + TypeScript)
-                ├─ META database      read/write   users later; today: title_card, sync_state
-                ├─ INDEXER database   read-only    AniList catalog  (anilist_catalog)
-                └─ ANILINK database   read-only    artworks/episodes (anime)
+Orinku app ──► Orinku API ──► your own database       (read and write)
+                          ├─► AniList indexer database (read only)
+                          └─► AniLink database         (read only)
 ```
 
-The two source databases are never joined. A background sync pages through the indexer
-by AniList id, then asks the AniLink database about exactly those ids, and stores one slim
-`title_card` row per title in the meta database. The home page reads only that table.
+🗄️ The three databases can be on different servers. A background sync copies what the home page needs from the other two into a small `title_card` table in your own database. Pages stay fast, and keep working if a source database goes down.
 
-## Setup (Windows / PowerShell)
+## 🚀 Run it
 
 ```powershell
 npm install
-Copy-Item .env.example .env      # then fill in the three connection strings
-npm run check                    # connects to each database separately and tells you what is wrong
-npm run dev                      # creates the meta tables, starts the API, first sync starts after ~3 s
+Copy-Item .env.example .env   # use `cp` on macOS/Linux, then fill in the three database URLs
+npm run check                 # tests each connection and tells you what is wrong
+npm run dev                   # creates its tables, starts the API, first sync starts after a few seconds
 ```
 
-`npm run sync` runs one sync by hand. `npm test` runs the unit tests. `npm run build` + `npm start` for production.
+For production: `npm run build`, then `npm start`.
 
-### 1. Read-only roles (run on each source server, as the owner)
+## 🔐 Before the first run
 
-Indexer server:
+**1️⃣ Make a read-only user on the indexer and AniLink servers** (run as the database owner):
 
 ```sql
+-- indexer server
 CREATE ROLE orinku_ro LOGIN PASSWORD 'change-me';
-GRANT CONNECT ON DATABASE indexer TO orinku_ro;      -- use your real database name
+GRANT CONNECT ON DATABASE indexer TO orinku_ro;
 GRANT USAGE ON SCHEMA public TO orinku_ro;
 GRANT SELECT ON anilist_catalog TO orinku_ro;
-```
 
-AniLink server:
-
-```sql
+-- AniLink server
 CREATE ROLE orinku_ro LOGIN PASSWORD 'change-me';
-GRANT CONNECT ON DATABASE anilink TO orinku_ro;      -- use your real database name
+GRANT CONNECT ON DATABASE anilink TO orinku_ro;
 GRANT USAGE ON SCHEMA public TO orinku_ro;
 GRANT SELECT ON anime TO orinku_ro;
 ```
 
-If your host does not allow extra roles, use the normal URL; the code only ever runs `SELECT` against them.
+Use your real database names, and put these users in `INDEXER_DATABASE_URL` and `ANILINK_DATABASE_URL`.
 
-### 2. Add one index to AniLink (recommended)
-
-`anime.anilist_id` has no index, so every lookup scans the table. Add it in AniLink's
-`src/db/schema.ts` (`index('anime_anilist_idx').on(table.anilistId)` on the `anime` table), generate and
-run its migration. Or just run it once by hand as the owner:
+**2️⃣ Add one index to AniLink.** Lookups by AniList id are slow without it:
 
 ```sql
 CREATE INDEX CONCURRENTLY IF NOT EXISTS anime_anilist_idx ON anime (anilist_id);
 ```
 
-### 3. Hosted databases
+🔒 Hosted databases that need TLS: add `?sslmode=require` to the URL.
 
-Add `?sslmode=require` to a connection string when the provider needs TLS. All three connections run
-with prepared statements off, so they work through transaction-mode poolers (PgBouncer, Supavisor...).
+## 🔌 Endpoints
 
-## Landing page and icons
+All are `GET` and return JSON. Anime are identified by their AniList id.
 
-Opening `/` in a browser shows a landing page; other clients still get the JSON index. The page, logos,
-favicons and web manifest are in `public/`, so deploy that folder together with `dist/`.
-
-## API
-
-All JSON, all `GET`. The AniList id is the id everywhere.
-
-| Endpoint | What it returns |
+| Endpoint | Returns |
 |---|---|
-| `/v1/home` | `{ generatedAt, params, sections: [{ name, items }] }` with sections in this order: `spotlight` (8 trending titles that have a banner, includes `description`), `seasonal` (releasing this season), `trending`, `popular`, `mostRated`, `upcoming` |
-| `/v1/anime/:id` | Detail: titles, description, scores, genres, tags (no spoilers), studios, trailer, next airing, `images` (poster, banner, logo, cover, color, gallery), relations, recommendations, first 12 characters |
-| `/v1/anime/:id/episodes` | `{ id, total, episodes: [{ number, title, overview, aired, image, runtime }] }` |
-| `/health/live` | `{ status: 'ok', uptime }` without touching any database; for keep-alive pings (see `keep-alive/`) |
-| `/health` | Per-server status: `ok` / `degraded` (a source is down, site still works) / `down` (meta DB is down, HTTP 503) |
+| 🏠 `/v1/home` | Spotlight, seasonal, trending, popular, most rated and upcoming. Accepts `perPage`, `season`, `year`. |
+| 🎬 `/v1/anime/:id` | Titles, scores, genres, studios, artwork, relations, recommendations, characters. |
+| 📺 `/v1/anime/:id/episodes` | Episode numbers, titles, air dates, images, runtimes. |
+| 💚 `/health` | Status of each database. `degraded` means a source is down but the site still works. |
+| ⏱️ `/health/live` | Server uptime, with no database queries. |
 
-`/v1/home` query parameters: `perPage` (1-50, default 15), `season` (WINTER/SPRING/SUMMER/FALL, default current),
-`year` (default current), `isAdult` (see `INCLUDE_ADULT`).
+## ⚙️ Settings
 
-Every card looks like this; `images` already has its fallbacks applied (HQ AniLink artwork first, AniList's own second):
+Set these in `.env`. The rest are in `.env.example`.
 
-```json
-{
-  "id": 3, "malId": 5003,
-  "title": { "romaji": "...", "english": "...", "native": "..." },
-  "format": "TV", "status": "RELEASING", "season": "FALL", "seasonYear": 2026,
-  "episodes": null, "duration": 24, "averageScore": 82, "popularity": 26279,
-  "genres": ["Drama"],
-  "images": { "poster": "...", "banner": "...", "logo": null, "cover": "...", "color": "#e4a15d" },
-  "nextAiring": { "episode": 12, "airingAt": 1797897600 }
-}
-```
-
-## How the sync behaves
-
-* Selects titles that are airing/upcoming, trending, or have `popularity >= SYNC_MIN_POPULARITY`; adult titles only if `INCLUDE_ADULT=true`.
-* Unchanged cards are not rewritten (content hash). A lease row in the meta database stops two syncs running at once.
-* **AniLink down:** the sync still updates AniList data and keeps the artwork already stored.
-* **Indexer down:** the sync fails without touching existing cards. Nothing is pruned.
-* **Prune guard:** cards that stopped qualifying are removed, but never when that would delete over 30% of the table.
-* **Pages always work** while the meta database is up, whatever state the other two servers are in.
-  `/v1/anime/:id` answers without HQ artwork while AniLink is down (and does not cache that thinner answer).
-* A sync that crashes hard leaves its lease for up to 60 minutes; clear it with
-  `UPDATE sync_state SET locked_until = NULL WHERE key = 'cards';` in the meta database.
-
-## Where things live
-
-| If this changes... | edit |
+| Variable | What it does |
 |---|---|
-| the indexer's table or JSON layout | `src/adapters/indexer.ts` (only file with indexer SQL) |
-| AniLink's table or JSON layout | `src/adapters/anilink.ts` (only file with AniLink SQL) |
-| which image becomes poster / backdrop / logo | `pickArtworks` in `src/card.ts` |
-| the JSON the React app receives | `toPublic` / `buildDetail` in `src/card.ts`, sections in `src/routes/home.ts` |
-| tables this service owns (users, fruit, comments...) | `src/db/schema.ts`, then `npm run db:generate` |
+| `META_DATABASE_URL` | Your own database (read and write). |
+| `INDEXER_DATABASE_URL` | The AniList indexer database (read only). |
+| `ANILINK_DATABASE_URL` | The AniLink database (read only). |
+| `CORS_ORIGINS` | Websites allowed to call the API, comma separated. |
+| `SYNC_ENABLED` | Set to `false` to stop the built-in sync. Run `npm run sync` yourself instead. |
+| `SYNC_INTERVAL_MINUTES` | How often the sync runs. Default 30. |
+| `INCLUDE_ADULT` | Adult titles are hidden unless this is `true`. |
 
-`npm run check` and `/health` run a zero-row query against each source on startup, so a schema change shows up as a clear
-error instead of silent empty pages.
+## 🛟 If something goes down
 
-## Not built yet
+* 🔗 **AniLink down:** the sync still updates AniList data and keeps the artwork it already has.
+* 📚 **Indexer down:** the sync stops and nothing is deleted.
+* 🗃️ **Your own database down:** `/health` returns 503.
+* 🔓 **Sync stuck after a crash:** run `UPDATE sync_state SET locked_until = NULL WHERE key = 'cards';` in your own database.
 
-Accounts and login, watch history, achievements/fruit/shop, comments and forums, bundles, search and browse/filter endpoints.
-They go in the meta database next to `title_card`.
+## ☁️ Hosting
+
+It needs a server that stays running, like Render, Fly or a VPS. It does not suit Vercel, because the sync runs inside the server. On a free host that sleeps when idle, see `keep-alive/README.md`.
+
+## 🧩 Changing things
+
+* 🛠️ A source database changed: edit `src/adapters/indexer.ts` or `src/adapters/anilink.ts`. All SQL for each source is in that one file.
+* 📦 The JSON the app receives: edit `src/card.ts` and `src/routes/home.ts`.
+* ➕ New tables (users, comments and so on): add them in `src/db/schema.ts`, then run `npm run db:generate`.
+
+🚧 Not built yet: accounts, watch history, fruit and achievements, comments, and search.
