@@ -97,6 +97,7 @@
       <div class="db" id="db-anilink"><span class="dot"></span><div>AniLink<small>Checking…</small></div></div>
     </div>
     <p id="sync"></p>
+    <p><button id="recheck" type="button">Check again</button></p>
   </section>
 
   <footer><img src="/logo.w.png" alt="" width="44" height="39"><span>Orinku API</span></footer>
@@ -173,33 +174,51 @@
   draw(); run();
 
   const pill = $('#status');
+  const dbs = [['db-meta', 'meta'], ['db-indexer', 'indexer'], ['db-anilink', 'anilink']];
+  const REASONS = { timeout: 'Timed out', unreachable: 'Unreachable', login_failed: 'Login failed', no_permission: 'No permission', schema_mismatch: 'Schema mismatch', error: 'Error' };
   const setPill = (text, cls) => { pill.children[0].className = 'dot ' + cls; pill.children[1].textContent = text; };
+  const setDb = (id, cls, text) => { const el = $('#' + id); el.querySelector('.dot').className = 'dot ' + cls; el.querySelector('small').textContent = text; };
+  const getJson = async (url, ms) => (await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' })).json();
   function rel(s) {
     const d = new Date(String(s).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)$/, '$1:00'));
     if (isNaN(d)) return '';
     const m = Math.max(0, Math.round((Date.now() - d) / 60000)), f = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
     return m < 60 ? f.format(-m, 'minute') : m < 2880 ? f.format(-Math.round(m / 60), 'hour') : f.format(-Math.round(m / 1440), 'day');
   }
-  fetch('/health', { signal: AbortSignal.timeout(20000) })
-    .then((r) => r.json())
-    .then((h) => {
+
+  // 1) /health/live answers without touching a database, so we know the API itself is up.
+  // 2) /health then checks each database and says why one failed.
+  async function checkStatus(attempt = 1) {
+    setPill('Checking status…', '');
+    for (const [id] of dbs) setDb(id, '', 'Checking…');
+    try { await getJson('/health/live', 15000); }
+    catch {
+      if (attempt < 3) { setPill('Waking the API…', 'warn'); setTimeout(() => checkStatus(attempt + 1), 4000); return; }
+      setPill('Could not reach the API', 'bad');
+      for (const [id] of dbs) setDb(id, '', 'Unknown');
+      return;
+    }
+    setPill('API online, checking databases…', 'ok');
+    try {
+      const h = await getJson('/health', 25000);
       if (h.status === 'ok') setPill('All systems working', 'ok');
-      else if (h.status === 'degraded') setPill('Working, but a data source is unreachable', 'warn');
+      else if (h.status === 'degraded') setPill('Working, but a data source has a problem', 'warn');
       else setPill('The service is down', 'bad');
-      for (const [id, key] of [['db-meta', 'meta'], ['db-indexer', 'indexer'], ['db-anilink', 'anilink']]) {
-        const el = $('#' + id), ok = h[key] === 'ok';
-        el.querySelector('.dot').className = 'dot ' + (ok ? 'ok' : 'bad');
-        el.querySelector('small').textContent = ok ? 'Working' : 'Unreachable';
+      for (const [id, key] of dbs) {
+        const ok = h[key] === 'ok', c = h.checks && h.checks[key];
+        setDb(id, ok ? 'ok' : 'bad', ok ? 'Working' + (c ? ' · ' + c.ms + ' ms' : '') : (REASONS[c && c.reason] || 'Unreachable'));
       }
       if (h.cards != null) {
         const when = h.lastSync && h.lastSync.finishedAt ? rel(h.lastSync.finishedAt) : '';
         $('#sync').textContent = h.cards.toLocaleString() + ' titles cached' + (when ? ', last synced ' + when : '') + '.';
       }
-    })
-    .catch(() => {
-      setPill('Status could not be checked', '');
-      for (const el of document.querySelectorAll('.db small')) el.textContent = 'Unknown';
-    });
+    } catch {
+      setPill('API online, but the database check failed', 'warn');
+      for (const [id] of dbs) setDb(id, '', 'Unknown');
+    }
+  }
+  $('#recheck').addEventListener('click', () => checkStatus());
+  checkStatus();
 </script>
 </body>
 </html>
