@@ -16,7 +16,7 @@ app.use(
 );
 
 app.get('/', (c) =>
-  c.json({ name: 'orinku-meta', endpoints: ['/health', '/v1/home', '/v1/anime/:anilistId', '/v1/anime/:anilistId/episodes'] })
+  c.json({ name: 'orinku-meta', endpoints: ['/health', '/health/live', '/v1/home', '/v1/anime/:anilistId', '/v1/anime/:anilistId/episodes'] })
 );
 app.route('/health', health);
 app.route('/v1/home', home);

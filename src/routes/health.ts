@@ -15,6 +15,12 @@ async function probe(name: string, fn: () => Promise<unknown>): Promise<'ok' | '
   }
 }
 
+/** Liveness only: no database is touched, so it is cheap to ping (keep-alive). */
+health.get('/live', (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json({ status: 'ok', uptime: Math.round(process.uptime()) });
+});
+
 /** Checks each of the three servers separately. Details go to the log, never to the response. */
 health.get('/', async (c) => {
   const [meta, indexerStatus, anilinkStatus] = await Promise.all([

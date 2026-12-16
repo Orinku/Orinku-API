@@ -71,6 +71,7 @@ All JSON, all `GET`. The AniList id is the id everywhere.
 | `/v1/home` | `{ generatedAt, params, sections: [{ name, items }] }` with sections in this order: `spotlight` (8 trending titles that have a banner, includes `description`), `seasonal` (releasing this season), `trending`, `popular`, `mostRated`, `upcoming` |
 | `/v1/anime/:id` | Detail: titles, description, scores, genres, tags (no spoilers), studios, trailer, next airing, `images` (poster, banner, logo, cover, color, gallery), relations, recommendations, first 12 characters |
 | `/v1/anime/:id/episodes` | `{ id, total, episodes: [{ number, title, overview, aired, image, runtime }] }` |
+| `/health/live` | `{ status: 'ok', uptime }` without touching any database; for keep-alive pings (see `keep-alive/`) |
 | `/health` | Per-server status: `ok` / `degraded` (a source is down, site still works) / `down` (meta DB is down, HTTP 503) |
 
 `/v1/home` query parameters: `perPage` (1-50, default 15), `season` (WINTER/SPRING/SUMMER/FALL, default current),
