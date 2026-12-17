@@ -14,7 +14,6 @@ type Check = { status: 'ok' | 'error'; ms: number; reason?: string };
 function reasonOf(error: unknown): string {
   const e = error as { code?: string; message?: string };
   if (e?.message === 'timeout') return 'timeout';
-  if (/ssl|tls|encrypt/i.test(e?.message ?? '')) return 'ssl_required'; // add ?sslmode=require to that URL
   switch (e?.code) {
     case 'ECONNREFUSED':
     case 'ENOTFOUND':
