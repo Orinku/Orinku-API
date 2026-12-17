@@ -175,10 +175,14 @@
 
   const pill = $('#status');
   const dbs = [['db-meta', 'meta'], ['db-indexer', 'indexer'], ['db-anilink', 'anilink']];
-  const REASONS = { timeout: 'Timed out', unreachable: 'Unreachable', login_failed: 'Login failed', no_permission: 'No permission', schema_mismatch: 'Schema mismatch', error: 'Error' };
+  const REASONS = { timeout: 'Timed out', unreachable: 'Unreachable', login_failed: 'Login failed', no_permission: 'No permission', schema_mismatch: 'Schema mismatch', ssl_required: 'Needs ?sslmode=require', error: 'Error' };
   const setPill = (text, cls) => { pill.children[0].className = 'dot ' + cls; pill.children[1].textContent = text; };
   const setDb = (id, cls, text) => { const el = $('#' + id); el.querySelector('.dot').className = 'dot ' + cls; el.querySelector('small').textContent = text; };
-  const getJson = async (url, ms) => (await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' })).json();
+  const getJson = async (url, ms) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' });
+    if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('not_json:' + r.status);
+    return r.json();
+  };
   function rel(s) {
     const d = new Date(String(s).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)$/, '$1:00'));
     if (isNaN(d)) return '';
@@ -192,9 +196,15 @@
     setPill('Checking status…', '');
     for (const [id] of dbs) setDb(id, '', 'Checking…');
     try { await getJson('/health/live', 15000); }
-    catch {
+    catch (e) {
+      if (location.protocol === 'file:' || String(e.message).startsWith('not_json')) {
+        // The page is not being served by the API, so the relative /health address points at the wrong server.
+        setPill(location.protocol === 'file:' ? 'Open this page from the API address, not as a file' : 'This page is not served by the API (' + location.host + ' answered ' + String(e.message).split(':')[1] + ')', 'bad');
+        for (const [id] of dbs) setDb(id, '', 'Unknown');
+        return;
+      }
       if (attempt < 3) { setPill('Waking the API…', 'warn'); setTimeout(() => checkStatus(attempt + 1), 4000); return; }
-      setPill('Could not reach the API', 'bad');
+      setPill('Could not reach the API at ' + location.host, 'bad');
       for (const [id] of dbs) setDb(id, '', 'Unknown');
       return;
     }
