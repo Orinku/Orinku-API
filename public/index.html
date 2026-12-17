@@ -116,14 +116,6 @@
     { k: 'health', label: 'Health', path: () => '/health', show: '/health', note: 'Status of the three databases.' },
     { k: 'live', label: 'Live', path: () => '/health/live', show: '/health/live', note: 'Server uptime, with no database queries.' }
   ];
-  // Some browsers have no AbortSignal.timeout, so the timeout is done by hand.
-  async function request(url, ms) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
-    try { return await fetch(url, { signal: ctl.signal, cache: 'no-store' }); }
-    catch (e) { throw ctl.signal.aborted ? Object.assign(new Error('no answer after ' + ms / 1000 + ' s'), { name: 'TimeoutError' }) : e; }
-    finally { clearTimeout(timer); }
-  }
-  const describe = (e) => (e && e.name ? e.name : 'Error') + (e && e.message ? ': ' + e.message : '');
   let cur = eps[0], seq = 0;
   const tabs = $('#tabs'), rows = $('#rows'), idEl = $('#id'), urlEl = $('#url'), out = $('#out'), meta = $('#meta'), runBtn = $('#run'), copyBtn = $('#copy');
   const getId = () => /^[1-9]\d*$/.test(idEl.value) ? idEl.value : '1';
@@ -140,7 +132,7 @@
     runBtn.disabled = true; runBtn.textContent = 'Running…';
     meta.textContent = 'Calling ' + path() + '…';
     try {
-      const r = await request(path(), 30000);
+      const r = await fetch(path(), { signal: AbortSignal.timeout(30000) });
       const text = await r.text();
       if (mine !== seq) return;
       let shown = text;
@@ -151,10 +143,9 @@
     } catch (e) {
       if (mine !== seq) return;
       out.textContent = '';
-      console.error('[orinku-api] request failed:', path(), e);
       meta.textContent = e.name === 'TimeoutError'
         ? 'No answer after 30 seconds. If the host sleeps when idle, wait a minute and run it again.'
-        : 'The request failed (' + describe(e) + '). Open ' + path() + ' in a new tab to compare.';
+        : 'The request failed. Check your connection and run it again.';
     } finally {
       if (mine === seq) { runBtn.disabled = false; runBtn.textContent = 'Run'; }
     }
@@ -188,7 +179,7 @@
   const setPill = (text, cls) => { pill.children[0].className = 'dot ' + cls; pill.children[1].textContent = text; };
   const setDb = (id, cls, text) => { const el = $('#' + id); el.querySelector('.dot').className = 'dot ' + cls; el.querySelector('small').textContent = text; };
   const getJson = async (url, ms) => {
-    const r = await request(url, ms);
+    const r = await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' });
     if (!(r.headers.get('content-type') || '').includes('json')) throw new Error('not_json:' + r.status);
     return r.json();
   };
@@ -213,9 +204,7 @@
         return;
       }
       if (attempt < 3) { setPill('Waking the API…', 'warn'); setTimeout(() => checkStatus(attempt + 1), 4000); return; }
-      console.error('[orinku-api] status check failed:', e);
       setPill('Could not reach the API at ' + location.host, 'bad');
-      $('#sync').textContent = 'Technical detail: ' + describe(e) + '. Open /health/live in a new tab to compare.';
       for (const [id] of dbs) setDb(id, '', 'Unknown');
       return;
     }
@@ -233,10 +222,8 @@
         const when = h.lastSync && h.lastSync.finishedAt ? rel(h.lastSync.finishedAt) : '';
         $('#sync').textContent = h.cards.toLocaleString() + ' titles cached' + (when ? ', last synced ' + when : '') + '.';
       }
-    } catch (e) {
-      console.error('[orinku-api] database check failed:', e);
+    } catch {
       setPill('API online, but the database check failed', 'warn');
-      $('#sync').textContent = 'Technical detail: ' + describe(e) + '.';
       for (const [id] of dbs) setDb(id, '', 'Unknown');
     }
   }
