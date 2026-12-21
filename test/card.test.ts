@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildCard, buildDetail, currentSeason, hashCard, pickArtworks, plainText, toPublic, type Artwork, type IndexerCardRow } from '../src/card.js';
+import { assignSlugs, buildCard, buildDetail, currentSeason, hashCard, makeSlug, pickArtworks, plainText, slugify, slugSuffix, toPublic, type Artwork, type IndexerCardRow } from '../src/card.js';
 
 const art = (over: Partial<Artwork>): Artwork => ({ url: 'https://x/a.jpg', type: 'poster', source: 'tvdb', ...over });
 let passed = 0;
@@ -87,6 +87,48 @@ test('buildDetail drops adult relations unless allowed, and spoiler tags always'
   assert.deepEqual(safe.tags, [{ name: 'A', rank: 10 }]);
   assert.deepEqual(safe.relations.map((r: any) => r.id), [2]);
   assert.deepEqual(buildDetail(payload, [], true).relations.map((r: any) => r.id), [2, 3]);
+});
+
+test('slugify: plain ASCII, accents, symbols, apostrophes', () => {
+  assert.equal(slugify('Soar High! Isami'), 'soar-high-isami');
+  assert.equal(slugify('Pok\u00e9mon: Mezase Pok\u00e9mon Master'), 'pokemon-mezase-pokemon-master');
+  assert.equal(slugify("JoJo's Bizarre Adventure"), 'jojos-bizarre-adventure');
+  assert.equal(slugify('Tom & Jerry'), 'tom-and-jerry');
+  assert.equal(slugify('  --Re:ZERO--  '), 're-zero');
+});
+
+test('slugify: Japanese-only or empty text gives nothing, long text is cut on a word', () => {
+  assert.equal(slugify('\u65e5\u672c\u8a9e\u306e\u30bf\u30a4\u30c8\u30eb'), '');
+  assert.equal(slugify(null), '');
+  const long = slugify('word '.repeat(40), 30);
+  assert.ok(long.length <= 30 && !long.endsWith('-') && long.split('-').every((w) => w === 'word'));
+});
+
+test('makeSlug: English first, then romaji, then native, then "anime"; suffix is stable and hex', () => {
+  assert.match(makeSlug({ english: 'Soar High! Isami', romaji: 'x' }, 7), /^soar-high-isami-[0-9a-f]{5}$/);
+  assert.match(makeSlug({ english: null, romaji: 'Ookami to Koushinryou' }, 8), /^ookami-to-koushinryou-[0-9a-f]{5}$/);
+  assert.match(makeSlug({ native: '\u72fc\u3068\u9999\u8f9b\u6599' }, 9), /^anime-[0-9a-f]{5}$/);
+  assert.equal(makeSlug({ english: 'A' }, 7), makeSlug({ english: 'A' }, 7));
+  assert.notEqual(slugSuffix(7, 5), slugSuffix(8, 5));
+  assert.equal(slugSuffix(7, 8).startsWith(slugSuffix(7, 5)), true);
+});
+
+test('assignSlugs: a taken slug (or two titles clashing in one batch) gets a longer suffix, never a duplicate', () => {
+  const same = (id: number, length: number) => 'a'.repeat(length); // every id would get the same suffix
+  const out = assignSlugs([{ id: 1, title: { english: 'Same' } }, { id: 2, title: { english: 'Same' } }, { id: 3, title: { english: 'Other' } }], new Set(), same);
+  assert.equal(out.get(1), 'same-aaaaa');
+  assert.equal(out.get(2), 'same-aaaaaa');
+  assert.equal(out.get(3), 'other-aaaaa');
+  const withTaken = assignSlugs([{ id: 4, title: { english: 'Same' } }], new Set(['same-aaaaa', 'same-aaaaaa']), same);
+  assert.equal(withTaken.get(4), 'same-aaaaaaa');
+  assert.equal(new Set(out.values()).size, 3);
+});
+
+test('slug is in the public card and the detail record', () => {
+  assert.equal(toPublic({ ...buildCard(row, { poster: null, backdrop: null, logo: null }), slug: 'r-1e6b7' }).slug, 'r-1e6b7');
+  assert.equal(toPublic(buildCard(row, { poster: null, backdrop: null, logo: null })).slug, null);
+  assert.equal(buildDetail({ id: 1, title: { romaji: 'R' } }, [], false, 'r-1e6b7').slug, 'r-1e6b7');
+  assert.equal(buildDetail({ id: 1, title: { romaji: 'R' } }, [], false).slug, null);
 });
 
 console.log(`\n${passed} tests passed`);

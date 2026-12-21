@@ -4,13 +4,14 @@ import { db, metaSql } from '../db/clients.js';
 import { titleCard } from '../db/schema.js';
 import * as anilink from '../adapters/anilink.js';
 import * as indexer from '../adapters/indexer.js';
-import { buildCard, pickArtworks, type PickedArt } from '../card.js';
+import { assignSlugs, buildCard, makeSlug, pickArtworks, type IndexerCardRow, type PickedArt } from '../card.js';
 
 export type SyncResult = {
   skipped?: string;
   seen: number;
   written: number;
   unchanged: number;
+  slugged: number;
   pruned: number;
   anilinkBatchesFailed: number;
   ms: number;
@@ -56,8 +57,27 @@ const overwriteAll = Object.fromEntries(
  * indexer by id, then ask AniLink about exactly those ids. That is what lets the
  * two live on different servers. Unchanged cards are not rewritten (hash compare).
  */
+async function takenSlugs(candidates: string[]): Promise<Set<string>> {
+  if (candidates.length === 0) return new Set();
+  const rows = await metaSql<{ slug: string }[]>`SELECT slug FROM title_card WHERE slug = ANY(${metaSql.array(candidates, 1009)}::text[])`; // 1009 = text[]
+  return new Set(rows.map((r) => r.slug));
+}
+
+/** Slugs for titles that do not have one yet, checked against what is already in the table. */
+async function newSlugs(rows: IndexerCardRow[]): Promise<Map<number, string>> {
+  const items = rows.map((r) => ({ id: r.id, title: { english: r.title?.english, romaji: r.title?.romaji, native: r.title?.native } }));
+  const taken = await takenSlugs(items.map((i) => makeSlug(i.title, i.id)));
+  for (let round = 0; round < 4; round++) {
+    const assigned = assignSlugs(items, taken);
+    const clash = await takenSlugs([...assigned.values()]);
+    if (clash.size === 0) return assigned;
+    for (const slug of clash) taken.add(slug);
+  }
+  throw new Error('could not find free slugs for a batch');
+}
+
 export async function runCardSync(log: (message: string) => void = console.log): Promise<SyncResult> {
-  const empty: SyncResult = { seen: 0, written: 0, unchanged: 0, pruned: 0, anilinkBatchesFailed: 0, ms: 0 };
+  const empty: SyncResult = { seen: 0, written: 0, unchanged: 0, slugged: 0, pruned: 0, anilinkBatchesFailed: 0, ms: 0 };
   if (runningHere) return { ...empty, skipped: 'already running in this process' };
   runningHere = true;
   const startedAt = new Date();
@@ -82,7 +102,7 @@ export async function runCardSync(log: (message: string) => void = console.log):
       const existing = new Map(
         (
           await db
-            .select({ id: titleCard.anilistId, hash: titleCard.hash, poster: titleCard.posterUrl, backdrop: titleCard.backdropUrl, logo: titleCard.logoUrl })
+            .select({ id: titleCard.anilistId, slug: titleCard.slug, hash: titleCard.hash, poster: titleCard.posterUrl, backdrop: titleCard.backdropUrl, logo: titleCard.logoUrl })
             .from(titleCard)
             .where(inArray(titleCard.anilistId, ids))
         ).map((r) => [r.id, r])
@@ -97,8 +117,10 @@ export async function runCardSync(log: (message: string) => void = console.log):
         log(`[sync] AniLink unavailable for a batch, keeping existing artwork: ${(error as Error).message}`);
       }
 
+      // A slug is given once and kept, even when the title is later renamed on AniList.
+      const slugs = await newSlugs(rows.filter((r) => !existing.get(r.id)?.slug));
       const now = new Date();
-      const changed: Array<ReturnType<typeof buildCard> & { syncedAt: Date; lastSeenAt: Date }> = [];
+      const changed: Array<ReturnType<typeof buildCard> & { slug: string | null; syncedAt: Date; lastSeenAt: Date }> = [];
       const unchangedIds: number[] = [];
       for (const row of rows) {
         const old = existing.get(row.id);
@@ -107,7 +129,7 @@ export async function runCardSync(log: (message: string) => void = console.log):
           : { poster: old?.poster ?? null, backdrop: old?.backdrop ?? null, logo: old?.logo ?? null };
         const card = buildCard(row, art);
         if (old && old.hash === card.hash) unchangedIds.push(row.id);
-        else changed.push({ ...card, syncedAt: now, lastSeenAt: now });
+        else changed.push({ ...card, slug: old?.slug ?? slugs.get(row.id) ?? null, syncedAt: now, lastSeenAt: now });
       }
 
       if (changed.length > 0) {
@@ -116,6 +138,15 @@ export async function runCardSync(log: (message: string) => void = console.log):
       if (unchangedIds.length > 0) {
         await db.update(titleCard).set({ lastSeenAt: now }).where(inArray(titleCard.anilistId, unchangedIds));
       }
+      // Cards that were already up to date but predate slugs get theirs in one statement.
+      const backfill = unchangedIds.filter((id) => slugs.has(id));
+      if (backfill.length > 0) {
+        await metaSql`
+          UPDATE title_card AS t SET slug = v.slug
+          FROM unnest(${metaSql.array(backfill, 1007)}::int[], ${metaSql.array(backfill.map((id) => slugs.get(id)!), 1009)}::text[]) AS v(id, slug)
+          WHERE t.anilist_id = v.id AND t.slug IS NULL`;
+      }
+      result.slugged += slugs.size;
       result.written += changed.length;
       result.unchanged += unchangedIds.length;
       log(`[sync] ${result.seen} titles seen (${result.written} written)`);

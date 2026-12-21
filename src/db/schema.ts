@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /**
  * Tables owned by THIS service, in its own database. Add users, fruit ledger,
@@ -12,6 +12,8 @@ export const titleCard = pgTable(
   {
     anilistId: integer('anilist_id').primaryKey(),
     malId: integer('mal_id'),
+    // Given once, when the title first gets a card, and never changed (even if AniList renames the title).
+    slug: text('slug'),
     titleRomaji: text('title_romaji'),
     titleEnglish: text('title_english'),
     titleNative: text('title_native'),
@@ -44,6 +46,7 @@ export const titleCard = pgTable(
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [
+    uniqueIndex('title_card_slug_idx').on(table.slug),
     index('title_card_popularity_idx').on(table.popularity),
     index('title_card_trending_idx').on(table.trending),
     index('title_card_score_idx').on(table.averageScore),
