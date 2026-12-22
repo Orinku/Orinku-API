@@ -1,51 +1,44 @@
 /**
- * Everything that touches the AniLink database lives in THIS file.
- * Table used: anime (anilist_id, data JSONB with `artworks` and `episodes`).
+ * Everything that touches the AniLink database lives in THIS file. Read only.
+ * Tables used:
+ *   anime         (anidb_id, anilist_id, data, changed_at)  titles with an AniDB id
+ *   catalog_anime (key, anilist_id, data, changed_at)       titles without one
  *
- * Titles that exist only in AniLink's catalog_entry table (no AniDB id) have no
- * `anime` row; they simply get no HQ artwork and fall back to AniList's images.
+ * Nothing is served from here directly: sync/mirror.ts copies the records into our own database.
  */
 import { anilinkSql as sql } from '../db/clients.js';
-import type { Artwork } from '../card.js';
+
+export type DocSource = 'anidb' | 'catalog';
+export type DocVersion = { source: DocSource; key: string; anilistId: number; version: string };
+export type Doc = { key: string; data: unknown };
 
 export async function checkSchema(): Promise<void> {
-  await sql`SELECT anilist_id, data->'artworks' AS artworks, data->'episodes' AS episodes FROM anime LIMIT 0`;
+  await sql`SELECT anidb_id, anilist_id, data, changed_at FROM anime LIMIT 0`;
+  await sql`SELECT key, anilist_id, data, changed_at FROM catalog_anime LIMIT 0`;
 }
 
 export async function countTitles(): Promise<number> {
-  const rows = await sql<{ n: string }[]>`SELECT count(*)::text AS n FROM anime`;
+  const rows = await sql<{ n: string }[]>`
+    SELECT ((SELECT count(*) FROM anime WHERE anilist_id IS NOT NULL) +
+            (SELECT count(*) FROM catalog_anime WHERE anilist_id IS NOT NULL))::text AS n`;
   return Number(rows[0]?.n ?? 0);
 }
 
-/**
- * Artworks for a batch of AniList ids. Several AniDB entries can share one AniList id
- * (split seasons), so the artworks of all matching rows are merged.
- * Only `data->'artworks'` is extracted, never the (large) episode list.
- */
-export async function fetchArtworks(anilistIds: number[]): Promise<Map<number, Artwork[]>> {
-  const out = new Map<number, Artwork[]>();
-  if (anilistIds.length === 0) return out;
-  const rows = await sql<{ anilist_id: number; artworks: unknown }[]>`
-    SELECT anilist_id, data->'artworks' AS artworks
-    FROM anime
-    WHERE anilist_id = ANY(${sql.array(anilistIds, 1007)}::int[])`; // 1007 = int4[]: the type must be explicit because prepared statements are off
-  for (const row of rows) {
-    if (!Array.isArray(row.artworks)) continue;
-    const list = out.get(row.anilist_id) ?? [];
-    list.push(...(row.artworks as Artwork[]));
-    out.set(row.anilist_id, list);
-  }
-  return out;
+/** Id and version of every record that has an AniList id. No `data`, so this stays cheap. */
+export async function listVersions(): Promise<DocVersion[]> {
+  return sql<DocVersion[]>`
+    SELECT 'anidb' AS source, anidb_id::text AS key, anilist_id AS "anilistId", changed_at::text AS version
+    FROM anime WHERE anilist_id IS NOT NULL AND data IS NOT NULL
+    UNION ALL
+    SELECT 'catalog', key, anilist_id, changed_at::text
+    FROM catalog_anime WHERE anilist_id IS NOT NULL`;
 }
 
-/** The episode list of the best matching AniDB entry (the one with the most episodes). */
-export async function fetchEpisodes(anilistId: number): Promise<any[]> {
-  const rows = await sql<{ episodes: unknown }[]>`
-    SELECT data->'episodes' AS episodes
-    FROM anime
-    WHERE anilist_id = ${anilistId}
-    ORDER BY CASE WHEN jsonb_typeof(data->'episodes') = 'array' THEN jsonb_array_length(data->'episodes') ELSE 0 END DESC
-    LIMIT 1`;
-  const episodes = rows[0]?.episodes;
-  return Array.isArray(episodes) ? episodes : [];
+export async function fetchDocs(source: DocSource, keys: string[]): Promise<Doc[]> {
+  if (keys.length === 0) return [];
+  // 1007 = int4[], 1009 = text[]: explicit because prepared statements are off
+  if (source === 'anidb') {
+    return sql<Doc[]>`SELECT anidb_id::text AS key, data FROM anime WHERE anidb_id = ANY(${sql.array(keys.map(Number), 1007)}::int[])`;
+  }
+  return sql<Doc[]>`SELECT key, data FROM catalog_anime WHERE key = ANY(${sql.array(keys, 1009)}::text[])`;
 }

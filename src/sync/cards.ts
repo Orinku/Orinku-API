@@ -2,9 +2,10 @@ import { getTableColumns, inArray, lt, sql as dsql } from 'drizzle-orm';
 import { Config } from '../config.js';
 import { db, metaSql } from '../db/clients.js';
 import { titleCard } from '../db/schema.js';
-import * as anilink from '../adapters/anilink.js';
 import * as indexer from '../adapters/indexer.js';
 import { assignSlugs, buildCard, makeSlug, pickArtworks, type IndexerCardRow, type PickedArt } from '../card.js';
+import * as store from '../store.js';
+import { mirrorAnilink, type MirrorResult } from './mirror.js';
 
 export type SyncResult = {
   skipped?: string;
@@ -13,7 +14,7 @@ export type SyncResult = {
   unchanged: number;
   slugged: number;
   pruned: number;
-  anilinkBatchesFailed: number;
+  mirror?: MirrorResult;
   ms: number;
 };
 
@@ -48,13 +49,13 @@ const overwriteAll = Object.fromEntries(
 );
 
 /**
- * indexer DB  --(ids, AniList fields)-->  this service  <--(artworks for those ids)--  AniLink DB
+ * indexer DB  --(ids, AniList fields)-->  this service  <--(whole records, mirrored)--  AniLink DB
  *                                              |
  *                                              v
  *                                       title_card (our DB)
  *
- * The two source databases are only ever queried separately: page through the
- * indexer by id, then ask AniLink about exactly those ids. That is what lets the
+ * The two source databases are only ever queried separately: AniLink is copied into
+ * our database first, then the indexer is paged through by id. That is what lets the
  * two live on different servers. Unchanged cards are not rewritten (hash compare).
  */
 async function takenSlugs(candidates: string[]): Promise<Set<string>> {
@@ -77,7 +78,7 @@ async function newSlugs(rows: IndexerCardRow[]): Promise<Map<number, string>> {
 }
 
 export async function runCardSync(log: (message: string) => void = console.log): Promise<SyncResult> {
-  const empty: SyncResult = { seen: 0, written: 0, unchanged: 0, slugged: 0, pruned: 0, anilinkBatchesFailed: 0, ms: 0 };
+  const empty: SyncResult = { seen: 0, written: 0, unchanged: 0, slugged: 0, pruned: 0, ms: 0 };
   if (runningHere) return { ...empty, skipped: 'already running in this process' };
   runningHere = true;
   const startedAt = new Date();
@@ -87,6 +88,16 @@ export async function runCardSync(log: (message: string) => void = console.log):
   try {
     leased = await acquireLease();
     if (!leased) return { ...empty, skipped: 'another sync holds the lease' };
+
+    // AniLink first, so the cards below see the newest artwork. If it is down, the old copy stays.
+    try {
+      result.mirror = await mirrorAnilink(log);
+    } catch (error) {
+      result.mirror = { total: 0, copied: 0, removed: 0, failed: (error as Error).message };
+      log(`[sync] AniLink unavailable, using the existing copy: ${(error as Error).message}`);
+    }
+    // An empty copy says nothing about artwork, so keep what the cards already have.
+    const mirrored = await store.hasDocs();
 
     let afterId = 0;
     for (;;) {
@@ -108,14 +119,7 @@ export async function runCardSync(log: (message: string) => void = console.log):
         ).map((r) => [r.id, r])
       );
 
-      // If AniLink is down, keep the artwork we already have instead of wiping it.
-      let artworks: Awaited<ReturnType<typeof anilink.fetchArtworks>> | null = null;
-      try {
-        artworks = await anilink.fetchArtworks(ids);
-      } catch (error) {
-        result.anilinkBatchesFailed++;
-        log(`[sync] AniLink unavailable for a batch, keeping existing artwork: ${(error as Error).message}`);
-      }
+      const artworks = mirrored ? await store.fetchArtworks(ids) : null;
 
       // A slug is given once and kept, even when the title is later renamed on AniList.
       const slugs = await newSlugs(rows.filter((r) => !existing.get(r.id)?.slug));

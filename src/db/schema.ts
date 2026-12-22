@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /**
  * Tables owned by THIS service, in its own database. Add users, fruit ledger,
@@ -53,6 +53,20 @@ export const titleCard = pgTable(
     index('title_card_status_idx').on(table.status, table.seasonYear),
     index('title_card_airing_idx').on(table.nextAiringAt)
   ]
+);
+
+/** Our copy of every AniLink record that has an AniList id, stored whole. */
+export const anilinkDoc = pgTable(
+  'anilink_doc',
+  {
+    source: text('source').notNull(), // 'anidb' (AniLink `anime`) | 'catalog' (AniLink `catalog_anime`)
+    sourceKey: text('source_key').notNull(), // anidb_id, or the catalog key
+    anilistId: integer('anilist_id').notNull(),
+    data: jsonb('data').notNull(),
+    version: text('version').notNull(), // AniLink's changed_at
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [primaryKey({ columns: [table.source, table.sourceKey] }), index('anilink_doc_anilist_idx').on(table.anilistId)]
 );
 
 /** Lease + last result for background jobs (works through connection poolers, unlike advisory locks). */

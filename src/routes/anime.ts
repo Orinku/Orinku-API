@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import * as anilink from '../adapters/anilink.js';
 import * as indexer from '../adapters/indexer.js';
 import { memo } from '../cache.js';
-import { buildDetail, toEpisodes, type Artwork } from '../card.js';
+import { buildDetail, toEpisodes } from '../card.js';
 import { Config } from '../config.js';
 import { db } from '../db/clients.js';
+import * as store from '../store.js';
 import { titleCard } from '../db/schema.js';
 
 export const anime = new Hono();
@@ -42,16 +42,9 @@ anime.get('/:id', async (c) => {
   const data = await detailCache(`detail:${id}`, Config.detailCacheSeconds * 1000, async () => {
     const row = await indexer.fetchPayload(id);
     if (!row || (row.is_adult && !Config.includeAdult)) return { value: null };
-    let degraded = false;
-    let artworks: Artwork[] = [];
-    try {
-      artworks = (await anilink.fetchArtworks([id])).get(id) ?? [];
-    } catch (error) {
-      degraded = true; // answer without HQ art, but do not cache this thinner answer
-      console.error('[detail] AniLink unavailable:', (error as Error).message);
-    }
+    const artworks = (await store.fetchArtworks([id])).get(id) ?? [];
     const [card] = await db.select({ slug: titleCard.slug }).from(titleCard).where(eq(titleCard.anilistId, id)).limit(1);
-    return { value: buildDetail(row.payload, artworks, Config.includeAdult, card?.slug ?? null), cacheable: !degraded };
+    return { value: buildDetail(row.payload, artworks, Config.includeAdult, card?.slug ?? null) };
   });
 
   if (!data) return c.json({ error: 'not_found' }, 404);
@@ -67,7 +60,7 @@ anime.get('/:id/episodes', async (c) => {
   if (!id) return c.json({ error: 'not_found' }, 404);
 
   const data = await episodeCache(`episodes:${id}`, Config.detailCacheSeconds * 1000, async () => {
-    const episodes = toEpisodes(await anilink.fetchEpisodes(id));
+    const episodes = toEpisodes(await store.fetchEpisodes(id));
     return { value: { id, total: episodes.length, episodes } };
   });
   c.header('Cache-Control', 'public, max-age=60, s-maxage=300');

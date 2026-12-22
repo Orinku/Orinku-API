@@ -389,6 +389,15 @@ export function buildDetail(payload: AnyMedia, artworks: Artwork[], includeAdult
   };
 }
 
+/**
+ * Picks one list when several records share an AniList id: the most real (not generated)
+ * episodes wins, then the longest. On a tie the earlier list stays.
+ */
+export function pickEpisodes(lists: AnyMedia[][]): AnyMedia[] {
+  const real = (list: AnyMedia[]) => list.filter((ep) => !ep.synthetic).length;
+  return [...lists].sort((a, b) => real(b) - real(a) || b.length - a.length)[0] ?? [];
+}
+
 /** Compact episode list for the watch page. */
 export function toEpisodes(list: AnyMedia[]) {
   return list.map((ep) => ({
@@ -397,6 +406,12 @@ export function toEpisodes(list: AnyMedia[]) {
     overview: ep.overviewEn ?? ep.overview ?? ep.summary ?? null,
     aired: ep.aired ?? null,
     image: ep.image ?? null,
-    runtime: ep.runtime ?? null
+    imageSource: ep.imageSource ?? null,
+    runtime: ep.runtime ?? null,
+    season: ep.season ?? null,
+    filler: ep.filler ?? null,
+    recap: ep.recap ?? null,
+    synthetic: ep.synthetic === true,
+    airedEstimated: ep.airedEstimated === true
   }));
 }

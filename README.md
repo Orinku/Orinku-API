@@ -25,7 +25,7 @@ Orinku app ──► Orinku API ──► your own database       (read and writ
                           └─► AniLink database         (read only)
 ```
 
-🗄️ The three databases can be on different servers. A background sync copies what the home page needs from the other two into a small `title_card` table in your own database. Pages stay fast, and keep working if a source database goes down.
+🗄️ The three databases can be on different servers. A background sync copies every AniLink record that has an AniList id into `anilink_doc` in your own database, and builds the home page's small `title_card` table from that and the indexer. Pages stay fast, and keep working if a source database goes down.
 
 ## 🚀 Run it
 
@@ -53,16 +53,10 @@ GRANT SELECT ON anilist_catalog TO orinku_ro;
 CREATE ROLE orinku_ro LOGIN PASSWORD 'change-me';
 GRANT CONNECT ON DATABASE anilink TO orinku_ro;
 GRANT USAGE ON SCHEMA public TO orinku_ro;
-GRANT SELECT ON anime TO orinku_ro;
+GRANT SELECT ON anime, catalog_anime TO orinku_ro;
 ```
 
 Use your real database names, and put these users in `INDEXER_DATABASE_URL` and `ANILINK_DATABASE_URL`.
-
-**2️⃣ Add one index to AniLink.** Lookups by AniList id are slow without it:
-
-```sql
-CREATE INDEX CONCURRENTLY IF NOT EXISTS anime_anilist_idx ON anime (anilist_id);
-```
 
 🔒 Hosted databases that need TLS: add `?sslmode=require` to the URL.
 
@@ -102,7 +96,7 @@ Set these in `.env`. The rest are in `.env.example`.
 
 ## 🛟 If something goes down
 
-* 🔗 **AniLink down:** the sync still updates AniList data and keeps the artwork it already has.
+* 🔗 **AniLink down:** the sync still updates AniList data, and artwork and episodes are served from your copy.
 * 📚 **Indexer down:** the sync stops and nothing is deleted.
 * 🗃️ **Your own database down:** `/health` returns 503.
 * 🔓 **Sync stuck after a crash:** run `UPDATE sync_state SET locked_until = NULL WHERE key = 'cards';` in your own database.

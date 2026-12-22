@@ -25,13 +25,9 @@ const results = [
   await step('indexer  titles', async () => `${await indexer.countTitles()} rows in anilist_catalog`),
   await step('anilink  schema', async () => {
     await anilink.checkSchema();
-    return 'anime has the columns we need';
+    return 'anime and catalog_anime have the columns we need';
   }),
-  await step('anilink  artwork query', async () => {
-    const found = await anilink.fetchArtworks([1, 2, 3]);
-    return `ran the real batch query (${found.size} of 3 sample ids have artworks)`;
-  }),
-  await step('anilink  titles', async () => `${await anilink.countTitles()} rows in anime`)
+  await step('anilink  titles', async () => `${await anilink.countTitles()} records with an AniList id`)
 ];
 await closeAll();
 console.log(results.every(Boolean) ? '\nAll good.' : '\nSomething needs fixing (see FAIL lines).');
