@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orinku API</title>
-<meta name="description" content="The API behind Orinku: home sections, anime details and episodes as JSON.">
+<meta name="description" content="The API behind Orinku: anime lists, details and episodes as JSON.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -85,7 +85,7 @@
     <h2>Endpoints</h2>
     <p>All are GET requests and return JSON.</p>
     <ul class="rows" id="rows"></ul>
-    <noscript><ul class="rows"><li><a href="/v1/home">/v1/home</a></li><li><a href="/v1/anime/1">/v1/anime/1</a></li><li><a href="/v1/anime/1/episodes">/v1/anime/1/episodes</a></li><li><a href="/health">/health</a></li><li><a href="/health/live">/health/live</a></li></ul></noscript>
+    <noscript><ul class="rows"><li><a href="/spotlight">/spotlight</a></li><li><a href="/info/1">/info/1</a></li><li><a href="/anime/1/episodes">/anime/1/episodes</a></li><li><a href="/health">/health</a></li><li><a href="/health/live">/health/live</a></li></ul></noscript>
   </section>
 
   <section>
@@ -110,9 +110,11 @@
       : b ? '<span class="b">' + m + '</span>' : '<span class="n">' + m + '</span>');
 
   const eps = [
-    { k: 'home', label: 'Home', path: () => '/v1/home?perPage=3', show: '/v1/home', note: 'Spotlight, seasonal, trending, popular, most rated and upcoming. Accepts perPage, season and year.' },
-    { k: 'anime', label: 'Anime', needsId: true, path: (i) => '/v1/anime/' + i, show: '/v1/anime/{id}', note: 'Titles, scores, genres, studios, artwork, relations and characters. {id} is an AniList id or a slug like soar-high-isami-1e6b7.' },
-    { k: 'episodes', label: 'Episodes', needsId: true, path: (i) => '/v1/anime/' + i + '/episodes', show: '/v1/anime/{id}/episodes', note: 'Episode numbers, titles, air dates, images and runtimes.' },
+    { k: 'spotlight', label: 'Spotlight', path: () => '/spotlight', show: '/spotlight', note: 'Trending titles that have a banner.' },
+    { k: 'trending', label: 'Trending', path: () => '/trending?per_page=3', show: '/trending', note: 'Also /popular, /recent, /upcoming and /schedule.' },
+    { k: 'search', label: 'Search', path: () => '/search?query=naruto&per_page=3', show: '/search?query=', note: 'Search by title. Also /filter and /suggestions.' },
+    { k: 'info', label: 'Info', needsId: true, path: (i) => '/info/' + i, show: '/info/{id}', note: 'The full record. {id} is an AniList id or a slug. Also /anime/{id}/characters, relations and recommendations.' },
+    { k: 'episodes', label: 'Episodes', needsId: true, path: (i) => '/anime/' + i + '/episodes', show: '/anime/{id}/episodes', note: 'Saved AniLink data: mappings, episodes, artworks and trailers.' },
     { k: 'health', label: 'Health', path: () => '/health', show: '/health', note: 'Status of the three databases.' },
     { k: 'live', label: 'Live', path: () => '/health/live', show: '/health/live', note: 'Server uptime, with no database queries.' }
   ];

@@ -20,14 +20,14 @@ const results = [
   }),
   await step('indexer  schema', async () => {
     await indexer.checkSchema();
-    return 'anilist_catalog has the columns we need';
+    return 'anilist_catalog and anilist_detail_pages have the columns we need';
   }),
-  await step('indexer  titles', async () => `${await indexer.countTitles()} rows in anilist_catalog`),
+  await step('indexer  titles', async () => `${(await indexer.listVersions()).length} rows in anilist_catalog`),
   await step('anilink  schema', async () => {
     await anilink.checkSchema();
-    return 'anime and catalog_anime have the columns we need';
+    return 'anime, catalog_anime, mapping and catalog_entry have the columns we need';
   }),
-  await step('anilink  titles', async () => `${await anilink.countTitles()} records with an AniList id`)
+  await step('anilink  records', async () => `${(await anilink.listVersions()).length} records with an AniList id`)
 ];
 await closeAll();
 console.log(results.every(Boolean) ? '\nAll good.' : '\nSomething needs fixing (see FAIL lines).');

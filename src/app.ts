@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
 import { Config } from './config.js';
-import { anime } from './routes/anime.js';
+import { detail } from './routes/detail.js';
 import { health } from './routes/health.js';
-import { home } from './routes/home.js';
+import { lists } from './routes/lists.js';
 import { site } from './routes/site.js';
 
 export const app = new Hono();
@@ -12,17 +13,23 @@ app.use(
   '*',
   cors({
     origin: Config.corsOrigins.includes('*') ? '*' : Config.corsOrigins,
-    allowMethods: ['GET', 'HEAD', 'OPTIONS']
+    allowMethods: ['GET', 'HEAD', 'OPTIONS'],
+    exposeHeaders: ['X-Index-Status']
   })
 );
 
 app.route('/', site);
 app.route('/health', health);
-app.route('/v1/home', home);
-app.route('/v1/anime', anime);
+app.use('*', async (c, next) => {
+  await next();
+  if (c.res.ok && !c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'public, max-age=60');
+});
+app.route('/', lists);
+app.route('/', detail);
 
-app.notFound((c) => c.json({ error: 'not_found' }, 404));
+app.notFound((c) => c.json({ detail: 'Not Found' }, 404));
 app.onError((error, c) => {
+  if (error instanceof HTTPException) return error.getResponse();
   console.error(error);
-  return c.json({ error: 'internal_error' }, 500);
+  return c.json({ detail: 'Internal Server Error' }, 500);
 });

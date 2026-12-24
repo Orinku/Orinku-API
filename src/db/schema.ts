@@ -1,73 +1,75 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
-/**
- * Tables owned by THIS service, in its own database. Add users, fruit ledger,
- * achievements, comments, bundles ... here later.
- */
+/** Tables owned by THIS service, in its own database. */
 
-/** One slim row per title: everything a card, row or hero needs, already merged. */
-export const titleCard = pgTable(
-  'title_card',
+/** Our copy of the indexer's anilist_catalog, plus our own permanent id. Rows are never deleted. */
+export const anime = pgTable(
+  'anime',
   {
-    anilistId: integer('anilist_id').primaryKey(),
-    malId: integer('mal_id'),
-    // Given once, when the title first gets a card, and never changed (even if AniList renames the title).
-    slug: text('slug'),
-    titleRomaji: text('title_romaji'),
-    titleEnglish: text('title_english'),
-    titleNative: text('title_native'),
-    format: text('format'),
+    orinkuId: integer('orinku_id').primaryKey().generatedAlwaysAsIdentity(),
+    anilistId: integer('anilist_id').notNull().unique(),
+    slug: text('slug').notNull(),
+    payload: jsonb('payload').notNull(),
+    searchText: text('search_text').notNull(),
     status: text('status'),
-    season: text('season'),
     seasonYear: integer('season_year'),
-    startKey: integer('start_key'),
-    episodes: integer('episodes'),
-    duration: integer('duration'),
-    averageScore: integer('average_score'),
+    season: text('season'),
+    format: text('format'),
+    popularity: integer('popularity'),
+    trending: integer('trending'),
     meanScore: integer('mean_score'),
-    popularity: integer('popularity').notNull().default(0),
-    favourites: integer('favourites').notNull().default(0),
-    trending: integer('trending').notNull().default(0),
+    averageScore: integer('average_score'),
+    favourites: integer('favourites'),
+    startKey: integer('start_key'),
+    mediaUpdatedAt: bigint('media_updated_at', { mode: 'number' }),
     genres: text('genres').array().notNull().default(sql`'{}'::text[]`),
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     isAdult: boolean('is_adult').notNull().default(false),
-    description: text('description'),
-    // images: AniList's own, plus the best picks out of AniLink's artworks
-    coverUrl: text('cover_url'),
-    coverColor: text('cover_color'),
-    bannerUrl: text('banner_url'),
-    posterUrl: text('poster_url'),
-    backdropUrl: text('backdrop_url'),
-    logoUrl: text('logo_url'),
-    nextEpisode: integer('next_episode'),
     nextAiringAt: timestamp('next_airing_at', { withTimezone: true }),
-    hash: text('hash').notNull(),
-    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
-    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow()
+    sourceVersion: text('source_version').notNull(), // the indexer row's xmin
+    hash: text('hash').notNull(), // md5 of the payload
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp('removed_at', { withTimezone: true }) // gone from the indexer: hidden, id kept
   },
-  (table) => [
-    uniqueIndex('title_card_slug_idx').on(table.slug),
-    index('title_card_popularity_idx').on(table.popularity),
-    index('title_card_trending_idx').on(table.trending),
-    index('title_card_score_idx').on(table.averageScore),
-    index('title_card_status_idx').on(table.status, table.seasonYear),
-    index('title_card_airing_idx').on(table.nextAiringAt)
+  (t) => [
+    uniqueIndex('anime_slug_idx').on(t.slug),
+    index('anime_popularity_idx').on(t.popularity),
+    index('anime_trending_idx').on(t.trending),
+    index('anime_status_idx').on(t.status),
+    index('anime_year_idx').on(t.seasonYear),
+    index('anime_airing_idx').on(t.nextAiringAt),
+    index('anime_genres_idx').using('gin', t.genres),
+    index('anime_tags_idx').using('gin', t.tags)
   ]
 );
 
-/** Our copy of every AniLink record that has an AniList id, stored whole. */
-export const anilinkDoc = pgTable(
-  'anilink_doc',
+/** Copy of the indexer's anilist_detail_pages: characters / recommendations pages 2 and up. */
+export const animeDetailPage = pgTable(
+  'anime_detail_page',
   {
-    source: text('source').notNull(), // 'anidb' (AniLink `anime`) | 'catalog' (AniLink `catalog_anime`)
-    sourceKey: text('source_key').notNull(), // anidb_id, or the catalog key
     anilistId: integer('anilist_id').notNull(),
-    data: jsonb('data').notNull(),
-    version: text('version').notNull(), // AniLink's changed_at
-    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow()
+    kind: text('kind').notNull(),
+    page: integer('page').notNull(),
+    items: jsonb('items').notNull(),
+    total: integer('total'),
+    version: text('version').notNull()
   },
-  (table) => [primaryKey({ columns: [table.source, table.sourceKey] }), index('anilink_doc_anilist_idx').on(table.anilistId)]
+  (t) => [primaryKey({ columns: [t.anilistId, t.kind, t.page] })]
 );
+
+/** The parts of AniLink we keep, one row per title. */
+export const animeAnilink = pgTable('anime_anilink', {
+  orinkuId: integer('orinku_id').primaryKey().references(() => anime.orinkuId),
+  anilistId: integer('anilist_id').notNull().unique(),
+  mappings: jsonb('mappings').notNull(),
+  episodes: jsonb('episodes').notNull(),
+  artworks: jsonb('artworks').notNull(),
+  trailers: jsonb('trailers').notNull(),
+  sourceVersion: text('source_version').notNull(), // fingerprint of the AniLink records it was built from
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
 
 /** Lease + last result for background jobs (works through connection poolers, unlike advisory locks). */
 export const syncState = pgTable('sync_state', {

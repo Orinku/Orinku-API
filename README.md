@@ -10,105 +10,72 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Hono" src="https://img.shields.io/badge/Hono-4-E36002?style=flat-square&logo=hono&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-3%20databases-4169E1?style=flat-square&logo=postgresql&logoColor=white">
-  <img alt="Drizzle ORM" src="https://img.shields.io/badge/Drizzle-ORM-C5F74F?style=flat-square&logo=drizzle&logoColor=black">
   <img alt="Source databases are read only" src="https://img.shields.io/badge/Source%20databases-read--only-2EA44F?style=flat-square">
-  <img alt="Works on separate servers" src="https://img.shields.io/badge/Works%20across-separate%20servers-8A63D2?style=flat-square">
 </p>
 
 # 🦊 Orinku API
 
-🎌 The backend for the Orinku app. It reads two existing databases and serves anime data as JSON.
+Orinku keeps its own copy of the AniList indexer, gives every title a permanent **Orinku id**, adds AniLink's mappings, episodes, artworks and trailers, and serves JSON from its own database only.
 
 ```
-Orinku app ──► Orinku API ──► your own database       (read and write)
-                          ├─► AniList indexer database (read only)
-                          └─► AniLink database         (read only)
+indexer DB  ──stage 1──►  anime (orinku_id) + anime_detail_page  ──┐
+                                                                   ├──► Orinku API
+AniLink DB  ──stage 2──►  anime_anilink (matched by AniList id)  ──┘
 ```
-
-🗄️ The three databases can be on different servers. A background sync copies every AniLink record that has an AniList id into `anilink_doc` in your own database, and builds the home page's small `title_card` table from that and the indexer. Pages stay fast, and keep working if a source database goes down.
 
 ## 🚀 Run it
 
-```powershell
+```bash
 npm install
-Copy-Item .env.example .env   # use `cp` on macOS/Linux, then fill in the three database URLs
-npm run check                 # tests each connection and tells you what is wrong
-npm run dev                   # creates its tables, starts the API, first sync starts after a few seconds
+cp .env.example .env   # fill in the three database URLs
+npm run check          # tests each connection
+npm run sync           # first full copy
+npm run dev
 ```
 
-For production: `npm run build`, then `npm start`.
+Production: `npm run build`, then `npm start`. The sync then runs every `SYNC_INTERVAL_MINUTES`.
 
-## 🔐 Before the first run
-
-**1️⃣ Make a read-only user on the indexer and AniLink servers** (run as the database owner):
+## 🔐 Read-only users on the source servers
 
 ```sql
 -- indexer server
-CREATE ROLE orinku_ro LOGIN PASSWORD 'change-me';
-GRANT CONNECT ON DATABASE indexer TO orinku_ro;
-GRANT USAGE ON SCHEMA public TO orinku_ro;
-GRANT SELECT ON anilist_catalog TO orinku_ro;
-
+GRANT SELECT ON anilist_catalog, anilist_detail_pages TO orinku_ro;
 -- AniLink server
-CREATE ROLE orinku_ro LOGIN PASSWORD 'change-me';
-GRANT CONNECT ON DATABASE anilink TO orinku_ro;
-GRANT USAGE ON SCHEMA public TO orinku_ro;
-GRANT SELECT ON anime, catalog_anime TO orinku_ro;
+GRANT SELECT ON anime, catalog_anime, mapping, catalog_entry TO orinku_ro;
 ```
 
-Use your real database names, and put these users in `INDEXER_DATABASE_URL` and `ANILINK_DATABASE_URL`.
+The role also needs `CONNECT` on the database and `USAGE` on schema `public`. Add `?sslmode=require` to hosted URLs that need TLS.
 
-🔒 Hosted databases that need TLS: add `?sslmode=require` to the URL.
+## 🔁 How the sync works
+
+* **Stage 1.** New titles get the next `orinku_id`. A changed title is updated in place, so its id and slug never change. A title that disappears from the indexer is hidden, not deleted, and returns with the same id.
+* **Stage 2.** Only titles in our table are linked. A title is rewritten only when one of its AniLink records changed. When several records share an AniList id (split seasons), ids fill each other's gaps, the list with the most real episodes is used, and artworks and trailers are combined.
+* **Safety.** If a source suddenly looks empty, or more than 30% smaller, nothing is hidden or removed.
 
 ## 🔌 Endpoints
 
-All are `GET` and return JSON. Anime are identified by their AniList id.
+Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as AniList-Indexer, plus `orinkuId` and `slug`. `{id}` is an AniList id or a slug.
 
 | Endpoint | Returns |
 |---|---|
-| 🏠 `/v1/home` | Spotlight, seasonal, trending, popular, most rated and upcoming. Accepts `perPage`, `season`, `year`. |
-| 🎬 `/v1/anime/:id` | Titles, scores, genres, studios, artwork, relations, recommendations, characters. |
-| 📺 `/v1/anime/:id/episodes` | Episode numbers, titles, air dates, images, runtimes. |
-| 💚 `/health` | Status of each database. `degraded` means a source is down but the site still works. |
-| ⏱️ `/health/live` | Server uptime, with no database queries. |
-
-## 🏷️ Ids and slugs
-
-Every title keeps its AniList id, and also gets a slug like `soar-high-isami-1e6b7`: the English (or romaji) title plus a 5-character code. It is given once, when the title first gets a card, and **never changes**, even if AniList renames the title, so links keep working.
-
-`/v1/anime/{id}` and `/v1/anime/{id}/episodes` accept either form. Every card and detail response includes `slug`. An unknown slug is a `404`, a malformed one a `400`.
-
-Slugs are generated by the sync, so titles get them on the next run. To give every title a card (and so a slug), set `SYNC_MIN_POPULARITY=0`.
-
-## ⚙️ Settings
-
-Set these in `.env`. The rest are in `.env.example`.
-
-| Variable | What it does |
-|---|---|
-| `META_DATABASE_URL` | Your own database (read and write). |
-| `INDEXER_DATABASE_URL` | The AniList indexer database (read only). |
-| `ANILINK_DATABASE_URL` | The AniLink database (read only). |
-| `CORS_ORIGINS` | Websites allowed to call the API, comma separated. |
-| `SYNC_ENABLED` | Set to `false` to stop the built-in sync. Run `npm run sync` yourself instead. |
-| `SYNC_INTERVAL_MINUTES` | How often the sync runs. Default 30. |
-| `INCLUDE_ADULT` | Adult titles are hidden unless this is `true`. |
-
-## 🛟 If something goes down
-
-* 🔗 **AniLink down:** the sync still updates AniList data, and artwork and episodes are served from your copy.
-* 📚 **Indexer down:** the sync stops and nothing is deleted.
-* 🗃️ **Your own database down:** `/health` returns 503.
-* 🔓 **Sync stuck after a crash:** run `UPDATE sync_state SET locked_until = NULL WHERE key = 'cards';` in your own database.
-
-## ☁️ Hosting
-
-It needs a server that stays running, like Render, Fly or a VPS. It does not suit Vercel, because the sync runs inside the server. On a free host that sleeps when idle, see `keep-alive/README.md`.
+| `/list`, `/search?query=`, `/filter`, `/multi-search`, `/suggestions?query=` | Browsing and search |
+| `/trending`, `/popular`, `/recent`, `/upcoming`, `/spotlight` | Collections |
+| `/schedule`, `/schedule/today`, `/schedule/thisweek` | Airing schedule |
+| `/genres`, `/tags` | Fixed lists |
+| `/info/{id}`, `/anime/{id}/characters`, `/relations`, `/recommendations` | One title |
+| `/anime/{id}/episodes` (also `/episodes/{id}`) | Saved AniLink data: `mappings`, `episodes`, `artworks`, `trailers` |
+| `/health`, `/health/live` | Status |
 
 ## 🧩 Changing things
 
-* 🛠️ A source database changed: edit `src/adapters/indexer.ts` or `src/adapters/anilink.ts`. All SQL for each source is in that one file.
-* 📦 The JSON the app receives: edit `src/card.ts` and `src/routes/home.ts`.
-* ➕ New tables (users, comments and so on): add them in `src/db/schema.ts`, then run `npm run db:generate`.
+* Spotlight and trending: `src/routes/lists.ts`. `src/art.ts` already picks the best logo, backdrop and poster from a title's artworks.
+* A source database changed: `src/adapters/indexer.ts` or `src/adapters/anilink.ts`.
+* New tables: `src/db/schema.ts`, then `npm run db:generate`.
 
-🚧 Not built yet: accounts, watch history, fruit and achievements, comments, and search.
+## ⬆️ Upgrading from 1.x
+
+`/v1/home` and `/v1/anime/...` are replaced by the routes above. Existing slugs are carried over on the first sync. The old `title_card` and `anilink_doc` tables are no longer used; after that first sync you can drop them.
+
+## ☁️ Hosting
+
+It needs a server that stays running. On a free host that sleeps when idle, see `keep-alive/README.md`. Your own database needs room for the whole indexer catalog plus the AniLink parts. If a sync is stuck after a crash: `UPDATE sync_state SET locked_until = NULL WHERE key = 'spine';`

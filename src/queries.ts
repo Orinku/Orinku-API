@@ -1,0 +1,93 @@
+/** Reads from our own `anime` table, shared by the list and detail routes. */
+import type { Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { Config } from './config.js';
+import { metaSql as sql } from './db/clients.js';
+
+import type { Fragment } from 'postgres';
+
+type Json = Record<string, any>;
+export type Row = { payload: Json; orinkuId: number; slug: string };
+export type Where = Fragment[];
+
+export const bad = (detail: string, status: 400 | 404 = 400) =>
+  new HTTPException(status, { res: Response.json({ detail }, { status }) });
+
+export function int(c: Context, name: string, fallback: number, max = 2_147_483_647): number {
+  const raw = c.req.query(name);
+  if (raw === undefined) return fallback;
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || n < 1 || n > max) throw bad(`${name} must be a whole number from 1 to ${max}`);
+  return n;
+}
+
+/** ?isAdult=true includes adult titles (as in the indexer), but only if INCLUDE_ADULT allows it at all. */
+export const adultAllowed = (c: Context) => Config.includeAdult && c.req.query('isAdult') === 'true';
+
+const ORDERS: Record<string, string> = {
+  POPULARITY: 'popularity', SCORE: 'average_score', TRENDING: 'trending', START_DATE: 'start_key',
+  FAVOURITES: 'favourites', UPDATED_AT: 'media_updated_at'
+};
+export function orderBy(sort: string): string {
+  const m = /^([A-Z_]+)_(ASC|DESC)$/.exec(sort.trim().toUpperCase());
+  if (!m || (m[1] !== 'ID' && !Object.hasOwn(ORDERS, m[1]!))) {
+    throw bad(`Unknown sort '${sort}'. Use one of: ${[...Object.keys(ORDERS), 'ID'].flatMap((k) => [`${k}_DESC`, `${k}_ASC`]).join(', ')}.`);
+  }
+  const [, name, direction] = m as unknown as [string, string, string];
+  if (name === 'ID') return `anilist_id ${direction}`;
+  const tie = name === 'POPULARITY' ? '' : 'popularity DESC NULLS LAST,';
+  return `${ORDERS[name]} ${direction} NULLS LAST,${tie}anilist_id ASC`;
+}
+
+const clause = (where: Where, adult: boolean) =>
+  [sql`removed_at IS NULL`, ...(adult ? [] : [sql`NOT is_adult`]), ...where].reduce((a: Fragment, b: Fragment): Fragment => sql`${a} AND ${b}`);
+
+/** `order` is only ever built from the fixed strings above and in the routes, never from raw input. */
+export async function page(where: Where, order: string, p: number, n: number, adult: boolean) {
+  const filter = clause(where, adult);
+  const [count, rows] = await Promise.all([
+    sql<{ n: number }[]>`SELECT count(*)::int AS n FROM anime WHERE ${filter}`,
+    sql<Row[]>`SELECT payload, orinku_id AS "orinkuId", slug FROM anime WHERE ${filter}
+               ORDER BY ${sql.unsafe(order)} LIMIT ${n} OFFSET ${(p - 1) * n}`
+  ]);
+  const total = count[0]!.n;
+  return { page: p, perPage: n, total, hasNextPage: p * n < total, results: rows.map(withIds) };
+}
+
+export const withIds = (r: Row): Json => ({ ...r.payload, orinkuId: r.orinkuId, slug: r.slug });
+
+/** {id} in a URL is an AniList id ("21") or a slug ("one-piece-1e6b7"). */
+export async function one(c: Context): Promise<Row & { anilistId: number }> {
+  const key = c.req.param('id') ?? '';
+  const numeric = /^\d+$/.test(key);
+  if (numeric ? Number(key) > 2_147_483_647 : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key) || key.length > 120) throw bad('Invalid id');
+  const match = numeric ? sql`anilist_id = ${Number(key)}` : sql`slug = ${key}`;
+  const [row] = await sql<(Row & { anilistId: number })[]>`
+    SELECT payload, orinku_id AS "orinkuId", slug, anilist_id AS "anilistId"
+    FROM anime WHERE ${clause([match], adultAllowed(c))}`;
+  if (!row) throw bad('Anime not found', 404);
+  return row;
+}
+
+/** Drops adult titles from stored relations / recommendations, and fills missing cover colours. */
+export async function tidyLinks(items: Json[], adult: boolean): Promise<void> {
+  const refs = (x: Json): Json[] => [
+    ...(x.relations?.edges ?? []).map((e: Json) => e.node),
+    ...(x.recommendations?.nodes ?? []).map((r: Json) => r.mediaRecommendation)
+  ].filter(Boolean);
+  const ids = [...new Set(items.flatMap(refs).map((n) => n.id).filter(Boolean))] as number[];
+  if (ids.length === 0) return;
+  const rows = await sql<{ id: number; adult: boolean; color: string | null }[]>`
+    SELECT anilist_id AS id, is_adult AS adult, payload#>>'{coverImage,color}' AS color
+    FROM anime WHERE anilist_id = ANY(${sql.array(ids, 1007)}::int[])`;
+  const known = new Map(rows.map((r) => [r.id, r]));
+  for (const n of items.flatMap(refs)) {
+    if (n.coverImage && !('color' in n.coverImage) && known.has(n.id)) n.coverImage.color = known.get(n.id)!.color;
+  }
+  if (adult) return;
+  const hidden = (n: Json | undefined) => Boolean(n && (n.isAdult || known.get(n.id)?.adult));
+  for (const x of items) {
+    if (x.relations) x.relations.edges = (x.relations.edges ?? []).filter((e: Json) => !hidden(e.node));
+    if (x.recommendations) x.recommendations.nodes = (x.recommendations.nodes ?? []).filter((r: Json) => !hidden(r.mediaRecommendation));
+  }
+}

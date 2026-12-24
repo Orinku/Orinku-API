@@ -1,10 +1,10 @@
 import { closeAll } from '../db/clients.js';
 import { runMigrations } from '../db/migrate.js';
-import { runCardSync } from './cards.js';
+import { runSync } from './sync.js';
 
 try {
   await runMigrations();
-  const result = await runCardSync();
+  const result = await runSync();
   console.log('Sync finished:', result);
 } catch (error) {
   console.error('Sync failed:', error);

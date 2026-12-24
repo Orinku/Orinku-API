@@ -30,15 +30,10 @@ export const Config = {
   corsOrigins: text('CORS_ORIGINS', '*').split(',').map((s) => s.trim()).filter(Boolean),
   migrateOnStart: flag('MIGRATE_ON_START', true),
   includeAdult: flag('INCLUDE_ADULT', false),
+  // Same switch and default as the indexer's API_STRICT_MIRURO_SHAPE.
+  strictShape: flag('API_STRICT_MIRURO_SHAPE', true),
   sync: {
     enabled: flag('SYNC_ENABLED', true),
-    intervalMinutes: int('SYNC_INTERVAL_MINUTES', 30),
-    minPopularity: int('SYNC_MIN_POPULARITY', 2000),
-    batchSize: int('SYNC_BATCH_SIZE', 300)
-  },
-  home: {
-    cacheSeconds: int('HOME_CACHE_SECONDS', 300),
-    mostRatedMinPopularity: int('MOST_RATED_MIN_POPULARITY', 10000)
-  },
-  detailCacheSeconds: int('DETAIL_CACHE_SECONDS', 600)
+    intervalMinutes: int('SYNC_INTERVAL_MINUTES', 30)
+  }
 } as const;

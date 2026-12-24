@@ -1,8 +1,8 @@
 {
   "name": "orinku-api",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "private": true,
-  "description": "Orinku API: reads the AniList indexer DB and the AniLink DB (each on its own server), keeps a slim title_card table in its own DB, and serves the React app.",
+  "description": "Orinku API: copies the AniList indexer DB into its own DB with permanent Orinku ids, adds AniLink mappings, episodes, artworks and trailers, and serves JSON.",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
@@ -13,7 +13,7 @@
     "sync": "tsx src/sync/run.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate.ts",
-    "test": "tsx test/card.test.ts"
+    "test": "tsx test/spine.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",

@@ -69,12 +69,13 @@ health.get('/', async (c) => {
     probe('anilink', anilink.checkSchema)
   ]);
 
-  let cards: number | null = null;
+  let counts: unknown = null;
   let lastSync: unknown = null;
   if (metaCheck.status === 'ok') {
     try {
-      cards = Number((await metaSql<{ n: string }[]>`SELECT count(*)::text AS n FROM title_card`)[0]?.n ?? 0);
-      const state = await metaSql`SELECT last_finished_at, last_result FROM sync_state WHERE key = 'cards'`;
+      [counts] = await metaSql`SELECT (SELECT count(*)::int FROM anime WHERE removed_at IS NULL) AS anime,
+                                      (SELECT count(*)::int FROM anime_anilink) AS linked`;
+      const state = await metaSql`SELECT last_finished_at, last_result FROM sync_state WHERE key = 'spine'`;
       lastSync = state[0] ? { finishedAt: state[0].last_finished_at, result: state[0].last_result } : null;
     } catch {
       /* tables not created yet */
@@ -91,7 +92,7 @@ health.get('/', async (c) => {
       indexer: indexerCheck.status,
       anilink: anilinkCheck.status,
       checks: { meta: metaCheck, indexer: indexerCheck, anilink: anilinkCheck },
-      cards,
+      counts,
       lastSync
     },
     status === 'down' ? 503 : 200

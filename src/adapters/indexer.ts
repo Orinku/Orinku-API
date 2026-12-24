@@ -1,57 +1,53 @@
 /**
- * Everything that touches the AniList indexer database lives in THIS file.
- * If the indexer's schema changes, this is the only place to fix.
- * Tables used: anilist_catalog (id, payload JSONB + generated/indexed columns).
+ * Everything that touches the AniList indexer database lives in THIS file. Read only.
+ * Tables used: anilist_catalog, anilist_detail_pages.
+ *
+ * Change detection uses each row's `xmin` (Postgres moves it on every write). The indexer's
+ * `indexed_at` is not enough: its extras job (staff, links, stats) updates payload without it.
  */
 import { indexerSql as sql } from '../db/clients.js';
-import type { IndexerCardRow } from '../card.js';
 
-/** Cheap contract check: fails loudly if a column this service relies on went missing. */
+export type Version = { id: number; version: string };
+export type CatalogRow = {
+  id: number; payload: any; search_text: string; status: string | null; season_year: number | null;
+  season: string | null; format: string | null; popularity: number | null; trending: number | null;
+  mean_score: number | null; average_score: number | null; favourites: number | null; start_key: number | null;
+  media_updated_at: string | null; genres: string[]; tags: string[]; is_adult: boolean;
+  next_airing_at: Date | null; hash: string; version: string;
+};
+export type PageVersion = { id: number; kind: string; page: number; version: string };
+export type PageRow = PageVersion & { items: unknown; total: number | null };
+
 export async function checkSchema(): Promise<void> {
   await sql`
-    SELECT id, payload, status, season, season_year, format, popularity, trending, mean_score,
-           average_score, favourites, start_key, genres, is_adult, next_airing_at
+    SELECT id, payload, search_text, status, season_year, season, format, popularity, trending, mean_score,
+           average_score, favourites, start_key, media_updated_at, genres, tags, is_adult, next_airing_at
     FROM anilist_catalog LIMIT 0`;
+  await sql`SELECT id, kind, page, items, total, fetched_at FROM anilist_detail_pages LIMIT 0`;
 }
 
-export async function countTitles(): Promise<number> {
-  const rows = await sql<{ n: string }[]>`SELECT count(*)::text AS n FROM anilist_catalog`;
-  return Number(rows[0]?.n ?? 0);
+export async function listVersions(): Promise<Version[]> {
+  return sql<Version[]>`SELECT id, xmin::text AS version FROM anilist_catalog ORDER BY id`;
 }
 
-/**
- * One keyset page of the titles worth syncing. Pulls only the few JSON paths a card
- * needs (not the whole payload, which carries characters, staff, recommendations...).
- */
-export async function fetchCardRows(
-  afterId: number,
-  limit: number,
-  opts: { minPopularity: number; includeAdult: boolean }
-): Promise<IndexerCardRow[]> {
-  return sql<IndexerCardRow[]>`
-    SELECT id,
-           (payload->>'idMal')::int                       AS mal_id,
-           payload->'title'                               AS title,
-           left(payload->>'description', 4000)            AS description,
-           payload->'coverImage'                          AS cover_image,
-           payload->>'bannerImage'                        AS banner_image,
-           format, status, season, season_year, start_key,
-           (payload->>'episodes')::int                    AS episodes,
-           (payload->>'duration')::int                    AS duration,
-           average_score, mean_score, popularity, favourites, trending, genres, is_adult,
-           (payload#>>'{nextAiringEpisode,episode}')::int AS next_episode,
-           next_airing_at
-    FROM anilist_catalog
-    WHERE id > ${afterId}
-      AND (${opts.includeAdult} OR NOT is_adult)
-      AND (status IN ('RELEASING', 'NOT_YET_RELEASED') OR trending > 0 OR popularity >= ${opts.minPopularity})
-    ORDER BY id
-    LIMIT ${limit}`;
+export async function fetchRows(ids: number[]): Promise<CatalogRow[]> {
+  return sql<CatalogRow[]>`
+    SELECT id, payload, search_text, status, season_year, season, format, popularity, trending, mean_score,
+           average_score, favourites, start_key, media_updated_at::text AS media_updated_at, genres, tags,
+           is_adult, next_airing_at, md5(payload::text) AS hash, xmin::text AS version
+    FROM anilist_catalog WHERE id = ANY(${sql.array(ids, 1007)}::int[]) ORDER BY id`;
 }
 
-/** The full AniList record for one title (detail page). */
-export async function fetchPayload(id: number): Promise<{ payload: any; is_adult: boolean } | null> {
-  const rows = await sql<{ payload: any; is_adult: boolean }[]>`
-    SELECT payload, is_adult FROM anilist_catalog WHERE id = ${id}`;
-  return rows[0] ?? null;
+export async function listPageVersions(): Promise<PageVersion[]> {
+  return sql<PageVersion[]>`SELECT id, kind, page, xmin::text AS version FROM anilist_detail_pages`;
+}
+
+export async function fetchPages(wanted: PageVersion[]): Promise<PageRow[]> {
+  return sql<PageRow[]>`
+    SELECT d.id, d.kind, d.page, d.items, d.total, d.xmin::text AS version
+    FROM anilist_detail_pages d
+    JOIN unnest(${sql.array(wanted.map((w) => w.id), 1007)}::int[],
+                ${sql.array(wanted.map((w) => w.kind), 1009)}::text[],
+                ${sql.array(wanted.map((w) => w.page), 1007)}::int[]) AS w(id, kind, page)
+      ON d.id = w.id AND d.kind = w.kind AND d.page = w.page`;
 }
