@@ -10,14 +10,14 @@ type Json = Record<string, any>;
 export type Row = { payload: Json; orinkuId: number; slug: string };
 export type Where = Fragment[];
 
-export const bad = (detail: string, status: 400 | 404 = 400) =>
+export const bad = (detail: string, status: 400 | 404 | 422 = 400) =>
   new HTTPException(status, { res: Response.json({ detail }, { status }) });
 
 export function int(c: Context, name: string, fallback: number, max = 2_147_483_647): number {
   const raw = c.req.query(name);
   if (raw === undefined) return fallback;
   const n = Number(raw);
-  if (!/^\d+$/.test(raw) || n < 1 || n > max) throw bad(`${name} must be a whole number from 1 to ${max}`);
+  if (!/^\d+$/.test(raw) || n < 1 || n > max) throw bad(`${name} must be a whole number from 1 to ${max}`, 422); // 422 like the indexer
   return n;
 }
 

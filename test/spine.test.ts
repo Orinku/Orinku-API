@@ -23,6 +23,13 @@ test('merge: real episodes lead, ids fill gaps, art and trailers are deduplicate
   assert.deepEqual(out.trailers, [{ site: 'youtube', id: 'x', scope: 'entry' }]);
 });
 
+test("merge: AniLink's catalog fills missing ids and adds its poster once", () => {
+  const catalog = { ids: { anidb: 1, kitsu: 5, anilist: null }, picture: 'p', thumbnail: null };
+  const out = mergeRecords([record({ ids: { anidb: 1, kitsu: null, anilist: null }, catalog }), record({ source: 'entry', key: 'x', catalog })]);
+  assert.deepEqual(out.mappings, { anidb: 1, kitsu: 5, anilist: 7 });
+  assert.deepEqual(out.artworks.map((a) => [a.source, a.url]), [['aod', 'p']]);
+});
+
 test('ordered restores the indexer key order', () => {
   assert.deepEqual(Object.keys(ordered({ title: 1, orinkuId: 2, id: 3, zzz: 4 })), ['id', 'orinkuId', 'title', 'zzz']);
 });

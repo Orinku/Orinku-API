@@ -28,11 +28,16 @@ detail.get('/info/:id', async (c) => {
   return c.json(ordered(strictInfo(media, strict)));
 });
 
+/** page / per_page are checked before the title is looked up, as in the indexer. No per_page means "everything". */
+function paging(c: Context): { p: number; perPage: number | null } {
+  const perPage = c.req.query('per_page') === undefined ? null : int(c, 'per_page', 20, 50);
+  return { p: int(c, 'page', 1, 100000), perPage };
+}
+
 /** A window of characters / recommendations, stitched from the record's first page and the stored later pages. */
 async function paged(c: Context, kind: 'characters' | 'recommendations', itemsKey: 'edges' | 'nodes') {
+  const { p, perPage } = paging(c);
   const row = await one(c);
-  const perPage = c.req.query('per_page') === undefined ? null : int(c, 'per_page', 20, 50);
-  const p = perPage ? int(c, 'page', 1, 100000) : 1;
   const stored: Json[] = row.payload[kind]?.[itemsKey] ?? [];
   const total: number = row.payload[kind]?.pageInfo?.total ?? stored.length;
   let all = stored;
@@ -57,32 +62,31 @@ async function paged(c: Context, kind: 'characters' | 'recommendations', itemsKe
   const lo = perPage ? (p - 1) * perPage : 0;
   const hi = perPage ? p * perPage : total;
   const items = all.slice(lo, Math.min(hi, total));
-  const paging = perPage ? { page: p, perPage, total, hasNextPage: p * perPage < Math.min(all.length, total) } : null;
-  return { items, paging };
+  const meta = perPage ? { page: p, perPage, total, hasNextPage: p * perPage < Math.min(all.length, total) } : null;
+  return { items, meta };
 }
 
 detail.get('/anime/:id/characters', async (c) => {
-  const { items, paging } = await paged(c, 'characters', 'edges');
-  return c.json({ ...paging, characters: ordered(items, 'characters.edges') });
+  const { items, meta } = await paged(c, 'characters', 'edges');
+  return c.json({ ...meta, characters: ordered(items, 'characters.edges') });
 });
 
 detail.get('/anime/:id/recommendations', async (c) => {
-  const { items, paging } = await paged(c, 'recommendations', 'nodes');
+  const { items, meta } = await paged(c, 'recommendations', 'nodes');
   const holder: Json = { recommendations: { nodes: items } };
   await tidyLinks([holder], adultAllowed(c));
   const nodes = strictRecs(holder.recommendations.nodes, REC_ROUTE, ['large', 'extraLarge'], strict);
-  return c.json({ ...paging, recommendations: ordered(nodes, 'recommendations.nodes') });
+  return c.json({ ...meta, recommendations: ordered(nodes, 'recommendations.nodes') });
 });
 
 detail.get('/anime/:id/relations', async (c) => {
+  const { p, perPage } = paging(c);
   const media = withIds(await one(c));
   await tidyLinks([media], adultAllowed(c));
   const edges = ordered(strictEdges(media.relations?.edges, RELATION_ROUTE, ['large'], strict), 'relations.edges');
   const title = ordered(strict ? pick(media.title ?? {}, ['romaji', 'english']) : media.title, 'title');
   const out = { id: media.id, title, relations: edges };
-  if (c.req.query('per_page') === undefined) return c.json(out);
-  const perPage = int(c, 'per_page', 20, 50);
-  const p = int(c, 'page', 1, 100000);
+  if (perPage === null) return c.json(out);
   return c.json({ ...out, page: p, perPage, total: edges.length, hasNextPage: p * perPage < edges.length, relations: edges.slice((p - 1) * perPage, p * perPage) });
 });
 

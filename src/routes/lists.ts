@@ -37,16 +37,19 @@ function filters(c: Context): Where {
   return where;
 }
 
-function required(c: Context): string {
+/** As in the indexer, /search accepts an empty query and /suggestions does not. */
+function required(c: Context, allowEmpty = false): string {
   const value = c.req.query('query');
-  if (!value) throw bad('query is required');
+  if (value === undefined || (!allowEmpty && value === '')) throw bad('query is required', 422);
   return value;
 }
 
-lists.get('/search', async (c) => c.json(await slimPage(c, { search: required(c), perPage: 20, color: true })));
+lists.get('/search', async (c) => c.json(await slimPage(c, { search: required(c, true), perPage: 20, color: true })));
 
-const filtered = (perPage: number) => async (c: Context) =>
-  c.json(await slimPage(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage, color: true }));
+const filtered = (perPage: number) => async (c: Context) => {
+  if (c.req.query('q') === '') throw bad('q must not be empty', 422);
+  return c.json(await slimPage(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage, color: true }));
+};
 lists.get('/filter', filtered(20));
 lists.get('/multi-search', filtered(30));
 

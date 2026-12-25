@@ -49,7 +49,7 @@ The role also needs `CONNECT` on the database and `USAGE` on schema `public`. Ad
 ## 🔁 How the sync works
 
 * **Stage 1.** New titles get the next `orinku_id`. A changed title is updated in place, so its id and slug never change. A title that disappears from the indexer is hidden, not deleted, and returns with the same id.
-* **Stage 2.** Only titles in our table are linked. A title is rewritten only when one of its AniLink records changed. When several records share an AniList id (split seasons), ids fill each other's gaps, the list with the most real episodes is used, and artworks and trailers are combined.
+* **Stage 2.** Only titles in our table are linked, by AniList id, matched the way AniLink's `/mappings?anilist_id=` finds them (including titles only its offline catalog ties to that id). A title is rewritten only when one of its AniLink records changed. When several records share an AniList id (split seasons), ids fill each other's gaps, the list with the most real episodes is used, and artworks and trailers are combined.
 * **Safety.** If a source suddenly looks empty, or more than 30% smaller, nothing is hidden or removed.
 
 ## 🔌 Endpoints
@@ -75,6 +75,10 @@ Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as A
 ## ⬆️ Upgrading from 1.x
 
 `/v1/home` and `/v1/anime/...` are replaced by the routes above. Existing slugs are carried over on the first sync. The old `title_card` and `anilink_doc` tables are no longer used; after that first sync you can drop them.
+
+Uploading the new files over an old checkout does not delete the old ones. Remove these from the repository: `src/cache.ts`, `src/card.ts`, `src/store.ts`, `src/routes/anime.ts`, `src/routes/home.ts`, `src/sync/cards.ts`, `src/sync/mirror.ts`, `test/card.test.ts`. The build only compiles what the app imports, so it passes even while they are still there.
+
+**Back up your own database.** It is the only place the Orinku ids exist: an empty database would number the titles afresh.
 
 ## ☁️ Hosting
 
