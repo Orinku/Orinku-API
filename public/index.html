@@ -24,6 +24,15 @@
     color-scheme:dark;
   }
   * { box-sizing:border-box; }
+  /* Thin bars with no track. Chrome, Edge and Safari use these, which also drops the arrow buttons. */
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--edge); border-radius:6px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--mist); }
+  /* Firefox */
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width:thin; scrollbar-color:var(--edge) transparent; }
+  }
   html { background:var(--night); scroll-behavior:smooth; scroll-padding-top:4.75rem; }
   body { margin:0; color:var(--paper); font:400 1rem/1.65 var(--text); }
   a { color:inherit; text-underline-offset:.2em; }
@@ -132,7 +141,7 @@
   .addr code { flex:1 1 14rem; min-width:0; overflow-wrap:anywhere; }
   .result { border-top:1px solid var(--rule); }
   .result p { display:flex; align-items:center; gap:.55rem; margin:0; padding:.55rem .85rem; font-size:.875rem; color:var(--mist); max-width:none; }
-  pre { margin:0; max-height:24rem; overflow:auto; padding:.9rem; line-height:1.55; tab-size:2; scrollbar-color:var(--edge) transparent; }
+  pre { margin:0; max-height:24rem; overflow:auto; padding:.9rem; line-height:1.55; tab-size:2; }
   .sample { border:1px solid var(--rule); border-radius:14px; background:var(--well); }
   .k { color:#e8e8f0; } .s { color:#9ee6c2; } .n { color:#ffd27a; } .b { color:#c8b0ff; } .c { color:#7d7d8a; }
 
