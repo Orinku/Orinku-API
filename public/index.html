@@ -3,224 +3,695 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orinku API</title>
-<meta name="description" content="The API behind Orinku: anime lists, details and episodes as JSON.">
+<title>Orinku API documentation</title>
+<meta name="description" content="Anime lists, details and episodes as JSON. Every endpoint, parameter and response of the Orinku API, with live requests.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#f5f5f7; --soft:#9b9ba8; --line:#1f1f25; --edge:#34343d; --ok:#3ecf8e; --warn:#f5b73b; --bad:#ff6b6b; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color-scheme:dark; }
+  :root {
+    --night:#000000; --paper:#f4f4f6; --mist:#a2a2ae; --rule:#24242b; --edge:#393943; --well:#0a0a0d;
+    --fox:#ff9d4d; --sky:#6cc4ff; --lilac:#c3a6ff;
+    --ok:#3ecf8e; --warn:#f5b73b; --bad:#ff7070;
+    --head:Quicksand, ui-rounded, system-ui, sans-serif;
+    --text:Figtree, system-ui, sans-serif;
+    --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color-scheme:dark;
+  }
   * { box-sizing:border-box; }
-  html, body { background:#000000; }
-  body { margin:0; color:var(--ink); font:500 1rem/1.6 Quicksand, system-ui, sans-serif; }
-  .wrap { max-width:62rem; margin:0 auto; padding:3rem 1.25rem 4rem; }
-  h1 { margin:0; }
-  h1 img { display:block; width:min(100%,26rem); height:auto; }
-  h2 { font-size:1.35rem; margin:0 0 .35rem; }
-  p { margin:0; color:var(--soft); }
-  a { color:var(--ink); }
-  code { font-family:var(--mono); font-size:.875em; }
-  section { margin-top:3.5rem; }
-  .lead { margin:1.25rem 0; max-width:34rem; font-size:1.125rem; }
-  .pill { display:inline-flex; align-items:center; gap:.6rem; border:1px solid var(--edge); border-radius:999px; padding:.3rem .9rem; color:var(--ink); font-size:.9rem; }
+  html { background:var(--night); scroll-behavior:smooth; scroll-padding-top:4.75rem; }
+  body { margin:0; color:var(--paper); font:400 1rem/1.65 var(--text); }
+  a { color:inherit; text-underline-offset:.2em; }
+  h1, h2, h3, h4 { font-family:var(--head); font-weight:700; line-height:1.25; margin:0; text-wrap:balance; }
+  h2 { font-size:1.75rem; margin-bottom:.5rem; }
+  h3 { font-size:1.2rem; margin:2rem 0 .5rem; }
+  h4 { font-size:1rem; margin:1.5rem 0 .5rem; }
+  p { margin:0 0 .75rem; max-width:40rem; }
+  code, pre, kbd { font-family:var(--mono); font-size:.875em; }
+  p code, li code, td code { background:#141419; border-radius:4px; padding:.08em .35em; overflow-wrap:anywhere; }
+  .soft { color:var(--mist); }
+  .wrap { max-width:74rem; margin:0 auto; padding:0 1.25rem; }
+  .skip { position:absolute; left:-999rem; }
+  .skip:focus { left:1rem; top:.6rem; z-index:20; background:var(--paper); color:var(--night); padding:.4rem .8rem; border-radius:8px; }
+  :focus-visible { outline:2px solid var(--fox); outline-offset:3px; }
+
+  .top { position:sticky; top:0; z-index:10; background:var(--night); border-bottom:1px solid var(--rule); }
+  .top .wrap { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:3.75rem; }
+  .brand { display:flex; align-items:center; gap:.6rem; text-decoration:none; font:700 1.1rem var(--head); }
+  .brand img { width:30px; height:auto; }
+  .pill { display:inline-flex; align-items:center; gap:.55rem; border:1px solid var(--edge); border-radius:999px; padding:.2rem .85rem; font-size:.875rem; text-decoration:none; }
   .dot { display:inline-block; width:.6rem; height:.6rem; border-radius:50%; background:#6b6b78; flex:none; }
   .dot.ok { background:var(--ok); } .dot.warn { background:var(--warn); } .dot.bad { background:var(--bad); }
-  .console { border:1px solid var(--edge); border-radius:14px; overflow:hidden; margin-top:2.5rem; }
-  .bar, .addr { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem .9rem; padding:.75rem; border-bottom:1px solid var(--line); }
-  .bar { justify-content:space-between; }
-  .tabs { display:flex; flex-wrap:wrap; gap:.35rem; }
-  button { font:inherit; font-weight:700; color:var(--ink); background:transparent; border:1px solid var(--edge); border-radius:999px; padding:.3rem .95rem; cursor:pointer; }
-  button:hover { border-color:var(--ink); }
-  button[aria-pressed="true"], button.go { background:var(--ink); color:#000000; border-color:var(--ink); }
+
+  .hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:3.5rem; align-items:center; padding-top:3.5rem; padding-bottom:4rem; }
+  .hero h1 img { display:block; width:min(100%,25rem); height:auto; }
+  .hero .lead { font:600 1.4rem/1.45 var(--head); margin:1.75rem 0 .75rem; max-width:26rem; text-wrap:balance; }
+  .base { display:flex; align-items:center; gap:.75rem; margin-top:1.5rem; border:1px solid var(--edge); border-radius:12px; padding:.55rem .6rem .55rem .9rem; max-width:28rem; }
+  .base code { flex:1; min-width:0; overflow-wrap:anywhere; }
+
+  button, .btn { font:600 .9rem var(--text); color:var(--paper); background:transparent; border:1px solid var(--edge); border-radius:8px; padding:.35rem .85rem; cursor:pointer; }
+  button:hover { border-color:var(--paper); }
+  button.go { background:var(--paper); border-color:var(--paper); color:var(--night); }
   button:disabled { opacity:.55; cursor:default; }
-  label { display:flex; align-items:center; gap:.6rem; color:var(--soft); font-size:.9rem; }
-  input { width:6.5rem; font:inherit; color:var(--ink); background:#000000; border:1px solid var(--edge); border-radius:999px; padding:.3rem .9rem; }
-  input:disabled { opacity:.4; }
-  .m { font:700 .8rem var(--mono); color:var(--soft); border:1px solid var(--edge); border-radius:6px; padding:.1rem .45rem; }
+  input, select { font:400 .95rem var(--text); color:var(--paper); background:var(--night); border:1px solid var(--edge); border-radius:8px; padding:.38rem .65rem; min-width:0; }
+  input::placeholder { color:#74747f; }
+
+  /* One title, taken apart by where each piece comes from. */
+  .record { border:1px solid var(--edge); border-radius:18px; overflow:hidden; background:var(--well); }
+  .lookup { display:flex; gap:.5rem; padding:.85rem; border-bottom:1px solid var(--rule); }
+  .lookup input { flex:1; }
+  .matches { display:flex; flex-wrap:wrap; gap:.4rem; padding:0 .85rem; }
+  .matches:not(:empty) { padding-top:.75rem; }
+  .matches button { font-weight:500; font-size:.825rem; padding:.2rem .6rem; }
+  .title-row { display:flex; gap:1rem; align-items:flex-end; padding:1rem 1.1rem; min-height:8.5rem; }
+  .poster { width:4.5rem; aspect-ratio:2/3; border-radius:8px; overflow:hidden; background:#15151b; flex:none; }
+  .poster img { display:block; width:100%; height:100%; object-fit:cover; }
+  .poster img[hidden] { display:none; }
+  .title-row h2 { font-size:1.35rem; margin:0; overflow-wrap:anywhere; }
+  .title-row p { margin:.2rem 0 0; font-size:.9rem; }
+  .layer { display:grid; grid-template-columns:8.5rem minmax(0,1fr); gap:1rem; padding:.8rem 1.1rem; border-top:1px solid var(--rule); border-left:4px solid var(--c); }
+  .layer b { font:700 .95rem var(--head); color:var(--c); }
+  .layer dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.1rem .9rem; margin:0; font-size:.9rem; }
+  .layer dt { color:var(--mist); }
+  .layer dd { margin:0; overflow-wrap:anywhere; }
+  .layer.orinku { --c:var(--fox); } .layer.indexer { --c:var(--sky); } .layer.anilink { --c:var(--lilac); }
+  .record-note { padding:.65rem 1.1rem; border-top:1px solid var(--rule); font-size:.875rem; color:var(--mist); margin:0; max-width:none; }
+
+  .docs { display:grid; grid-template-columns:13.5rem minmax(0,1fr); gap:3rem; align-items:start; border-top:1px solid var(--rule); }
+  nav.side { position:sticky; top:3.75rem; max-height:calc(100vh - 3.75rem); overflow:auto; padding:2rem .25rem; font-size:.925rem; }
+  nav.side input { width:100%; margin-bottom:1rem; }
+  nav.side summary { display:none; }
+  nav.side ul { list-style:none; margin:0 0 1.1rem; padding:0; }
+  nav.side strong { display:block; font:700 .95rem var(--head); margin-bottom:.2rem; }
+  nav.side a { display:block; padding:.12rem 0; color:var(--mist); text-decoration:none; overflow-wrap:anywhere; }
+  nav.side a:hover { color:var(--paper); }
+  main { padding:2rem 0 3rem; min-width:0; }
+  section { padding-bottom:3.5rem; }
+
+  .facts { margin:1.25rem 0 0; }
+  .facts > div { display:grid; grid-template-columns:11rem minmax(0,1fr); gap:1.25rem; padding:.85rem 0; border-top:1px solid var(--rule); }
+  .facts dt { font:700 1rem var(--head); }
+  .facts dd { margin:0; }
+  .facts dd p:last-child { margin:0; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; margin:0 0 1rem; padding:0; list-style:none; font-size:.875rem; color:var(--mist); }
+  .legend li { display:flex; align-items:center; gap:.45rem; }
+  .src { display:inline-block; width:.55rem; height:.55rem; border-radius:2px; flex:none; }
+  .src.orinku { background:var(--fox); } .src.indexer { background:var(--sky); } .src.anilink { background:var(--lilac); }
+
+  details.ep { border-top:1px solid var(--rule); }
+  details.ep:last-of-type { border-bottom:1px solid var(--rule); }
+  details.ep > summary { display:grid; grid-template-columns:3rem minmax(0,17rem) minmax(0,1fr) auto; gap:.25rem 1rem; align-items:center; padding:.85rem 0; cursor:pointer; list-style:none; }
+  details.ep > summary::-webkit-details-marker { display:none; }
+  details.ep > summary:hover .path { text-decoration:underline; text-underline-offset:.2em; }
+  .verb { font:700 .75rem var(--mono); color:var(--mist); }
+  .path { font:600 .9rem var(--mono); overflow-wrap:anywhere; }
+  .what { color:var(--mist); font-size:.925rem; }
+  .marks { display:flex; gap:.25rem; justify-self:end; }
+  .body { padding:.25rem 0 1.75rem 4rem; }
+  details[open] > summary .what { color:var(--paper); }
+  .from { display:flex; flex-wrap:wrap; gap:.35rem 1rem; font-size:.875rem; color:var(--mist); margin-bottom:.75rem; }
+  .from span { display:inline-flex; align-items:center; gap:.4rem; }
+
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th { text-align:left; font:700 .9rem var(--head); color:var(--mist); }
+  th, td { padding:.45rem .9rem .45rem 0; border-bottom:1px solid var(--rule); vertical-align:top; }
+  td:first-child { white-space:nowrap; }
+
+  .try { border:1px solid var(--edge); border-radius:14px; margin-top:1.25rem; overflow:hidden; background:var(--well); }
+  .fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr)); gap:.75rem; padding:.85rem; }
+  .fields label { display:flex; flex-direction:column; gap:.25rem; font-size:.825rem; color:var(--mist); }
+  .fields label.check { flex-direction:row; align-items:center; align-self:end; min-height:2.3rem; gap:.5rem; }
+  .addr { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding:.7rem .85rem; border-top:1px solid var(--rule); }
   .addr code { flex:1 1 14rem; min-width:0; overflow-wrap:anywhere; }
-  #meta { display:flex; align-items:center; gap:.6rem; min-height:2.6rem; padding:.6rem .75rem; color:var(--soft); font-size:.9rem; border-bottom:1px solid var(--line); }
-  pre { margin:0; max-height:27rem; overflow:auto; padding:1rem .75rem; font:.8125rem/1.55 var(--mono); tab-size:2; scrollbar-color:var(--edge) #000000; }
-  .k { color:#e8e8f0; } .s { color:#9ee6c2; } .n { color:#ffd27a; } .b { color:#c8b0ff; } .dim { color:var(--soft); }
-  .rows { list-style:none; margin:1rem 0 0; padding:0; }
-  .rows li { display:grid; grid-template-columns:minmax(0,15rem) 1fr auto; gap:.25rem 1.5rem; align-items:center; padding:.9rem 0; border-top:1px solid var(--line); }
-  .rows code { font-weight:700; overflow-wrap:anywhere; }
-  .rows span { color:var(--soft); }
-  .dbs { display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:1rem; margin-top:1rem; }
-  .db { display:flex; align-items:center; gap:.7rem; border-top:1px solid var(--edge); padding-top:.75rem; }
-  .db small { display:block; color:var(--soft); font-size:.85rem; }
-  #sync { margin-top:1rem; }
-  footer { display:flex; align-items:center; gap:.9rem; margin-top:4rem; color:var(--soft); }
+  .result { border-top:1px solid var(--rule); }
+  .result p { display:flex; align-items:center; gap:.55rem; margin:0; padding:.55rem .85rem; font-size:.875rem; color:var(--mist); max-width:none; }
+  pre { margin:0; max-height:24rem; overflow:auto; padding:.9rem; line-height:1.55; tab-size:2; scrollbar-color:var(--edge) transparent; }
+  .sample { border:1px solid var(--rule); border-radius:14px; background:var(--well); }
+  .k { color:#e8e8f0; } .s { color:#9ee6c2; } .n { color:#ffd27a; } .b { color:#c8b0ff; } .c { color:#7d7d8a; }
+
+  footer { border-top:1px solid var(--rule); }
+  footer .wrap { display:flex; flex-wrap:wrap; align-items:center; gap:.9rem; padding-top:2rem; padding-bottom:2.5rem; color:var(--mist); }
   footer img { width:44px; height:auto; }
-  :focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
-  @media (max-width:40rem) { .rows li { grid-template-columns:1fr; } .rows button { justify-self:start; margin-top:.4rem; } }
+
+  .dbs { display:grid; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); gap:1rem; margin:1rem 0; }
+  .db { display:flex; align-items:center; gap:.7rem; border-top:3px solid var(--c); padding-top:.75rem; }
+  .db small { display:block; color:var(--mist); font-size:.85rem; }
+
+  @media (max-width:62rem) {
+    .hero { grid-template-columns:minmax(0,1fr); gap:2.5rem; padding-top:2.5rem; }
+    .docs { grid-template-columns:minmax(0,1fr); gap:0; }
+    nav.side { position:static; max-height:none; padding:1rem 0; border-bottom:1px solid var(--rule); }
+    nav.side summary { display:list-item; cursor:pointer; font:700 1rem var(--head); margin-bottom:.75rem; }
+  }
+  @media (max-width:40rem) {
+    details.ep > summary { grid-template-columns:3rem minmax(0,1fr) auto; }
+    details.ep .what { grid-column:2 / -1; grid-row:2; }
+    details.ep .marks { grid-column:3; grid-row:1; }
+    .body { padding-left:0; }
+    .facts > div, .layer { grid-template-columns:minmax(0,1fr); gap:.35rem; }
+    td:first-child { white-space:normal; }
+  }
+  @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
 </style>
 </head>
 <body>
-<main class="wrap">
-  <header>
-    <h1><img src="/hero.w.png" alt="Orinku API" width="1400" height="436"></h1>
-    <p class="lead">Home sections, anime details and episode lists as JSON, ready to render. Anime are identified by their AniList id.</p>
-    <p class="pill" id="status" role="status"><span class="dot"></span><span>Checking status…</span></p>
-  </header>
+<a class="skip" href="#start">Skip to the documentation</a>
 
-  <div class="console" id="try">
-    <div class="bar">
-      <div class="tabs" id="tabs"></div>
-      <label>AniList id <input id="id" type="number" min="1" value="1" inputmode="numeric"></label>
-    </div>
-    <div class="addr">
-      <span class="m">GET</span><code id="url"></code>
-      <button id="copy" type="button">Copy curl</button>
-      <button id="run" class="go" type="button">Run</button>
-    </div>
-    <div id="meta" aria-live="polite">Press Run to call the API.</div>
-    <pre tabindex="0" aria-label="Response"><code id="out"></code></pre>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="/logo.w.png" alt="" width="30" height="27">Orinku API</a>
+    <a class="pill" href="#status" id="pill" role="status"><span class="dot"></span><span>Checking status</span></a>
+  </div>
+</header>
+
+<div class="wrap hero" id="top">
+  <div>
+    <h1><img src="/hero.w.png" alt="Orinku API" width="1400" height="436"></h1>
+    <p class="lead">Anime lists, details and episodes as JSON.</p>
+    <p class="soft">Each title has a permanent Orinku id and combines the AniList indexer's record with AniLink's episodes, artwork and trailers. No key needed.</p>
+    <div class="base"><code id="base"></code><button type="button" id="copy-base">Copy</button></div>
   </div>
 
-  <section>
-    <h2>Endpoints</h2>
-    <p>All are GET requests and return JSON.</p>
-    <ul class="rows" id="rows"></ul>
-    <noscript><ul class="rows"><li><a href="/spotlight">/spotlight</a></li><li><a href="/info/1">/info/1</a></li><li><a href="/anime/1/episodes">/anime/1/episodes</a></li><li><a href="/health">/health</a></li><li><a href="/health/live">/health/live</a></li></ul></noscript>
-  </section>
-
-  <section>
-    <h2>Status</h2>
-    <p>Each of the three databases is checked separately.</p>
-    <div class="dbs">
-      <div class="db" id="db-meta"><span class="dot"></span><div>Orinku database<small>Checking…</small></div></div>
-      <div class="db" id="db-indexer"><span class="dot"></span><div>AniList indexer<small>Checking…</small></div></div>
-      <div class="db" id="db-anilink"><span class="dot"></span><div>AniLink<small>Checking…</small></div></div>
+  <div class="record" aria-label="Look up one title">
+    <form class="lookup" id="lookup">
+      <input id="q" type="search" aria-label="Title, AniList id or slug" placeholder="Title, AniList id or slug" value="1" autocomplete="off">
+      <button class="go" type="submit">Look up</button>
+    </form>
+    <div class="matches" id="matches"></div>
+    <div class="title-row">
+      <div class="poster"><img id="poster" alt="" hidden></div>
+      <div><h2 id="r-title">Loading</h2><p class="soft" id="r-sub" role="status"></p></div>
     </div>
-    <p id="sync"></p>
-    <p><button id="recheck" type="button">Check again</button></p>
-  </section>
+    <div class="layer orinku"><b>Orinku adds</b><dl id="r-orinku"></dl></div>
+    <div class="layer indexer"><b>AniList indexer</b><dl id="r-indexer"></dl></div>
+    <div class="layer anilink"><b>AniLink</b><dl id="r-anilink"></dl></div>
+    <p class="record-note">Live from <span id="r-calls"></span></p>
+  </div>
+</div>
 
-  <footer><img src="/logo.w.png" alt="" width="44" height="39"><span>Orinku API</span></footer>
-</main>
+<div class="wrap docs">
+  <nav class="side" aria-label="Documentation">
+    <details id="contents" open>
+      <summary>Contents</summary>
+      <input id="find" type="search" placeholder="Find an endpoint" aria-label="Find an endpoint" autocomplete="off">
+      <div id="nav"></div>
+    </details>
+  </nav>
+
+  <main>
+    <section id="start">
+      <h2>Getting started</h2>
+      <p>Every endpoint is a <code>GET</code> request that returns JSON. Send your first one from a terminal or from code:</p>
+      <div class="sample"><pre tabindex="0"><code id="quick"></code></pre></div>
+      <dl class="facts">
+        <div id="ids"><dt>Ids</dt><dd><p>Where a path has <code>{id}</code>, use an AniList id such as <code>21</code>, or the slug from a response. <code>orinkuId</code> is for your own references and is not accepted in paths.</p></dd></div>
+        <div id="paging"><dt>Paging</dt><dd><p>Lists take <code>page</code> (from 1) and <code>per_page</code> (at most 50, or 500 on <code>/list</code>) and answer with <code>page</code>, <code>perPage</code>, <code>total</code>, <code>hasNextPage</code> and <code>results</code>.</p></dd></div>
+        <div id="adult"><dt>Adult titles</dt><dd><p>Hidden unless you send <code>isAdult=true</code>, and only when the server runs with <code>INCLUDE_ADULT=true</code>.</p></dd></div>
+        <div id="compact"><dt>Compact responses</dt><dd><p>With <code>API_COMPACT_RESPONSES=true</code>, the default, related titles, characters and cover images carry fewer fields. Set it to <code>false</code> on the server for everything.</p></dd></div>
+        <div id="caching"><dt>Caching and CORS</dt><dd><p>Successful answers may be cached for 60 seconds (health checks are never cached). Browsers on any origin can call the API unless the server limits <code>CORS_ORIGINS</code>.</p></dd></div>
+        <div id="partial"><dt>Partial details</dt><dd><p><code>/info</code>, characters and recommendations send an <code>X-Index-Status</code> header. <code>partial</code> means the indexer has not collected everything for that title yet.</p></dd></div>
+      </dl>
+    </section>
+
+    <section id="endpoints">
+      <h2>Endpoints</h2>
+      <p class="soft">Open one to see its parameters and send a request. The squares show where its data comes from.</p>
+      <ul class="legend">
+        <li><span class="src orinku"></span>Orinku</li>
+        <li><span class="src indexer"></span>AniList indexer</li>
+        <li><span class="src anilink"></span>AniLink</li>
+      </ul>
+      <div id="groups"></div>
+      <p class="soft" id="none" hidden>No endpoint matches. Try a shorter word, such as <code>search</code>.</p>
+      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/list /search /multi-search /filter /suggestions /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
+    </section>
+
+    <section id="responses">
+      <h2>Response objects</h2>
+      <p>Shortened examples. A missing value is <code>null</code> or an empty list.</p>
+      <h3 id="obj-list">A title in a list</h3>
+      <p class="soft">Returned in <code>results</code> by search, filters, collections and the schedule.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="list"></code></pre></div>
+      <h3 id="obj-info">Full details</h3>
+      <p class="soft">Returned by <code>/info/{id}</code>.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="info"></code></pre></div>
+      <h3 id="obj-episodes">Episodes, artwork and trailers</h3>
+      <p class="soft">Returned by <code>/anime/{id}/episodes</code>. A title AniLink does not have still answers, with <code>mappings: null</code> and empty lists.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="episodes"></code></pre></div>
+    </section>
+
+    <section id="errors">
+      <h2>Errors</h2>
+      <p>An error is a JSON object with one field, for example <code>{"detail": "Anime not found"}</code>.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Status</th><th>When</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr><td><code>400</code></td><td>Unknown <code>sort</code> or <code>timezone</code>, or a badly formed id.</td><td>The message lists the accepted values or names the problem.</td></tr>
+          <tr><td><code>404</code></td><td>No such title, or no such path. Hidden adult titles answer this too.</td><td>Check the id, or add <code>isAdult=true</code>.</td></tr>
+          <tr><td><code>422</code></td><td>A required parameter is missing, or a number is out of range.</td><td>Fix the parameter named in the message.</td></tr>
+          <tr><td><code>500</code></td><td>The server could not complete the request.</td><td>Check <a href="#status">status</a> and the server log.</td></tr>
+          <tr><td><code>503</code></td><td><code>/health</code> only: Orinku's own database is unreachable.</td><td>Check <code>META_DATABASE_URL</code>.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="data">
+      <h2>How the data gets here</h2>
+      <p>Orinku serves everything from its own database. A sync shortly after start, then every 30 minutes by default, keeps it current in two steps.</p>
+      <dl class="facts">
+        <div><dt>1. Copy the indexer</dt><dd><p>A new title gets the next Orinku id. A changed title is updated in place, keeping its id and slug. A title that disappears is hidden, not deleted, and returns with the same id.</p></dd></div>
+        <div><dt>2. Add AniLink</dt><dd><p>Titles are matched by AniList id. Mapping ids, episodes, artwork and trailers are saved. When AniLink splits one title into several entries, their artwork and trailers are combined and the fullest episode list is used.</p></dd></div>
+        <div><dt>Safety</dt><dd><p>If a source suddenly looks empty, or much smaller than before, nothing is hidden or removed.</p></dd></div>
+      </dl>
+    </section>
+
+    <section id="status">
+      <h2>Status</h2>
+      <p>Each of the three databases is checked separately.</p>
+      <div class="dbs">
+        <div class="db" style="--c:var(--fox)" id="db-meta"><span class="dot"></span><div>Orinku database<small>Checking</small></div></div>
+        <div class="db" style="--c:var(--sky)" id="db-indexer"><span class="dot"></span><div>AniList indexer<small>Checking</small></div></div>
+        <div class="db" style="--c:var(--lilac)" id="db-anilink"><span class="dot"></span><div>AniLink<small>Checking</small></div></div>
+      </div>
+      <p class="soft" id="sync"></p>
+      <button id="recheck" type="button">Check again</button>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap"><img src="/logo.w.png" alt="" width="44" height="39"><span>Orinku API</span></div>
+</footer>
+
 <script>
-  const $ = (s) => document.querySelector(s);
+(() => {
+  const $ = (s, root = document) => root.querySelector(s);
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const origin = location.origin.startsWith('http') ? location.origin : 'https://your-server';
   const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  const hl = (t) => t.replace(/("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g,
-    (m, s, c, b) => s ? (c ? '<span class="k">' + s + '</span>' + c : '<span class="s">' + s + '</span>')
-      : b ? '<span class="b">' + m + '</span>' : '<span class="n">' + m + '</span>');
-
-  const eps = [
-    { k: 'spotlight', label: 'Spotlight', path: () => '/spotlight', show: '/spotlight', note: 'Trending titles that have a banner.' },
-    { k: 'trending', label: 'Trending', path: () => '/trending?per_page=3', show: '/trending', note: 'Also /popular, /recent, /upcoming and /schedule.' },
-    { k: 'search', label: 'Search', path: () => '/search?query=naruto&per_page=3', show: '/search?query=', note: 'Search by title. Also /filter and /suggestions.' },
-    { k: 'info', label: 'Info', needsId: true, path: (i) => '/info/' + i, show: '/info/{id}', note: 'The full record. {id} is an AniList id or a slug. Also /anime/{id}/characters, relations and recommendations.' },
-    { k: 'episodes', label: 'Episodes', needsId: true, path: (i) => '/anime/' + i + '/episodes', show: '/anime/{id}/episodes', note: 'Saved AniLink data: mappings, episodes, artworks and trailers.' },
-    { k: 'health', label: 'Health', path: () => '/health', show: '/health', note: 'Status of the three databases.' },
-    { k: 'live', label: 'Live', path: () => '/health/live', show: '/health/live', note: 'Server uptime, with no database queries.' }
-  ];
-  let cur = eps[0], seq = 0;
-  const tabs = $('#tabs'), rows = $('#rows'), idEl = $('#id'), urlEl = $('#url'), out = $('#out'), meta = $('#meta'), runBtn = $('#run'), copyBtn = $('#copy');
-  const getId = () => /^[1-9]\d*$/.test(idEl.value) ? idEl.value : '1';
-  const path = () => cur.path(getId());
-
-  function draw() {
-    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.k === cur.k));
-    idEl.disabled = !cur.needsId;
-    urlEl.textContent = location.origin + path();
+  const hl = (t) => esc(t).replace(/("(?:\\.|[^"\\])*")(\s*:)?|(\/\/[^\n]*)|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?\b/g,
+    (m, str, colon, note, word) => str ? (colon ? '<span class="k">' + str + '</span>' + colon : '<span class="s">' + str + '</span>')
+      : note ? '<span class="c">' + note + '</span>' : '<span class="' + (word ? 'b' : 'n') + '">' + m + '</span>');
+  const getJson = async (url, ms = 30000, init = {}) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(ms), ...init });
+    const body = await r.json();
+    if (!r.ok && !body.status) throw Object.assign(new Error(body.detail || r.statusText), { status: r.status });
+    return body;
+  };
+  async function copy(button, text) {
+    const label = button.dataset.label || (button.dataset.label = button.textContent);
+    try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; }
+    catch { button.textContent = 'Copy failed'; }
+    setTimeout(() => { button.textContent = label; }, 1600);
   }
 
-  async function run() {
-    const mine = ++seq, started = performance.now();
-    runBtn.disabled = true; runBtn.textContent = 'Running…';
-    meta.textContent = 'Calling ' + path() + '…';
+  /* ---------- base URL and first request ---------- */
+  $('#base').textContent = origin;
+  $('#copy-base').addEventListener('click', (e) => copy(e.target, origin));
+  $('#quick').innerHTML = hl('curl "' + origin + '/trending?per_page=5"\n\n// JavaScript\nconst res = await fetch("' + origin + '/anime/21/episodes");\nconst { orinkuId, episodes, trailers } = await res.json();').replace(/^curl/, '<span class="k">curl</span>');
+
+  /* ---------- the record panel ---------- */
+  const poster = $('#poster'), matches = $('#matches');
+  let lookupSeq = 0;
+  poster.addEventListener('load', () => { poster.hidden = false; }); // a dead image link leaves the frame empty
+  const calls = (...paths) => $('#r-calls').replaceChildren(...paths.flatMap((p, i) => [i ? ' and ' : '', el('code', { textContent: p })]));
+  const fill = (dl, pairs) => { dl.replaceChildren(...pairs.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v ?? 'none' })])); };
+  const human = (v) => v ? String(v).toLowerCase().replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()).replace(/^(Tv|Ova|Ona)\b/, (w) => w.toUpperCase()) : null;
+
+  function blank(title, note) {
+    $('#r-title').textContent = title; $('#r-sub').textContent = note;
+    poster.hidden = true; poster.removeAttribute('src');
+    for (const id of ['#r-orinku', '#r-indexer', '#r-anilink']) $(id).replaceChildren();
+  }
+
+  async function show(key, mine = ++lookupSeq, first = false) {
+    blank('Loading', '');
+    calls('/info/' + key, '/anime/' + key + '/episodes');
     try {
-      const r = await fetch(path(), { signal: AbortSignal.timeout(30000) });
-      const text = await r.text();
-      if (mine !== seq) return;
-      let shown = text;
-      try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch {}
-      const cut = shown.length > 40000;
-      out.innerHTML = hl(esc(cut ? shown.slice(0, 40000) : shown)) + (cut ? '\n<span class="dim">… preview cut at 40,000 characters</span>' : '');
-      meta.innerHTML = '<span class="dot ' + (r.ok ? 'ok' : 'bad') + '"></span>' + r.status + ' · ' + Math.round(performance.now() - started) + ' ms · ' + (text.length / 1024).toFixed(1) + ' KB';
-    } catch (e) {
-      if (mine !== seq) return;
-      out.textContent = '';
-      meta.textContent = e.name === 'TimeoutError'
-        ? 'No answer after 30 seconds. If the host sleeps when idle, wait a minute and run it again.'
-        : 'The request failed. Check your connection and run it again.';
-    } finally {
-      if (mine === seq) { runBtn.disabled = false; runBtn.textContent = 'Run'; }
+      const [a, e] = await Promise.all([getJson('/info/' + encodeURIComponent(key)), getJson('/anime/' + encodeURIComponent(key) + '/episodes')]);
+      if (mine !== lookupSeq) return;
+      const name = a.title?.english || a.title?.romaji || 'Untitled';
+      $('#r-title').textContent = name;
+      $('#r-sub').textContent = a.title?.romaji && a.title.romaji !== name ? a.title.romaji : '';
+      if (a.coverImage?.large) poster.src = a.coverImage.large;
+      fill($('#r-orinku'), [['orinkuId', a.orinkuId], ['slug', a.slug]]);
+      fill($('#r-indexer'), [['AniList id', a.id], ['Format', [human(a.format), a.seasonYear].filter(Boolean).join(', ') || null],
+        ['Status', human(a.status)], ['Score', a.averageScore != null ? a.averageScore + ' of 100' : null]]);
+      const ids = Object.entries(e.mappings || {}).filter(([k, v]) => k !== 'anilist' && (typeof v === 'number' || typeof v === 'string'));
+      fill($('#r-anilink'), [['Episodes', e.totalEpisodes], ['Artwork', e.artworks.length], ['Trailers', e.trailers.length],
+        ['Also on', ids.slice(0, 5).map(([k, v]) => k + ' ' + v).join(', ') || null]]);
+    } catch (error) {
+      if (mine !== lookupSeq) return;
+      // The opening example may not exist in this catalog; show whatever is trending instead.
+      if (error.status === 404 && first) {
+        const top = await getJson('/trending?per_page=1').then((t) => t.results[0], () => null);
+        if (mine !== lookupSeq) return;
+        if (top) { $('#q').value = top.id; return show(String(top.id), mine); }
+        return blank('No titles yet', 'The first sync has not finished. Check the status below.');
+      }
+      if (error.status === 404) blank('Not found', 'Orinku has no title with that id or slug. Try a title name.');
+      else blank('No answer', 'The request failed. Check the status below, then look it up again.');
     }
   }
 
-  for (const e of eps) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.k = e.k; b.textContent = e.label;
-    b.addEventListener('click', () => { cur = e; draw(); run(); });
-    tabs.append(b);
-    const li = document.createElement('li');
-    li.innerHTML = '<code>' + e.show + '</code><span>' + e.note + '</span>';
-    const t = document.createElement('button');
-    t.type = 'button'; t.textContent = 'Try it';
-    t.addEventListener('click', () => { cur = e; draw(); run(); $('#try').scrollIntoView({ block: 'nearest' }); });
-    li.append(t); rows.append(li);
-  }
-  idEl.addEventListener('input', draw);
-  idEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
-  runBtn.addEventListener('click', run);
-  copyBtn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText('curl "' + urlEl.textContent + '"'); copyBtn.textContent = 'Copied'; }
-    catch { copyBtn.textContent = 'Copy failed'; }
-    setTimeout(() => { copyBtn.textContent = 'Copy curl'; }, 1600);
+  $('#lookup').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = $('#q').value.trim();
+    if (!text) return;
+    const mine = ++lookupSeq;
+    matches.replaceChildren();
+    if (/^\d+$/.test(text) || /^[a-z0-9]+(-[a-z0-9]+)+-[0-9a-f]{5}$/.test(text)) return show(text, mine);
+    blank('Searching', '');
+    calls('/suggestions?query=' + text);
+    try {
+      const { suggestions } = await getJson('/suggestions?query=' + encodeURIComponent(text));
+      if (mine !== lookupSeq) return;
+      if (!suggestions.length) return blank('No matches', 'Nothing is called "' + text + '". Try fewer words.');
+      if (suggestions.length > 1) {
+        matches.append(...suggestions.slice(0, 5).map((s) => {
+          const b = el('button', { type: 'button', textContent: s.title || s.title_romaji || String(s.id) });
+          b.addEventListener('click', () => show(String(s.id)));
+          return b;
+        }));
+      }
+      show(String(suggestions[0].id), mine);
+    } catch {
+      if (mine === lookupSeq) blank('No answer', 'The search failed. Check the status below, then try again.');
+    }
   });
-  draw(); run();
+  show('1', ++lookupSeq, true);
 
-  const pill = $('#status');
-  const dbs = [['db-meta', 'meta'], ['db-indexer', 'indexer'], ['db-anilink', 'anilink']];
+  /* ---------- the reference ---------- */
+  const O = 'orinku', I = 'indexer', A = 'anilink';
+  const NAMES = { orinku: 'Orinku', indexer: 'AniList indexer', anilink: 'AniLink' };
+
+  // A parameter: name, what it does, and how the try-it form asks for it.
+  const P = (name, note, extra = {}) => ({ name, note, ...extra });
+  const page = P('page', 'Page number, from 1.', { placeholder: '1' });
+  const perPage = (n, max = 50) => P('per_page', 'Results per page. Default ' + n + ', at most ' + max + '.', { placeholder: String(n), value: '5' });
+  const adult = P('isAdult', 'Include adult titles.', { check: true });
+  const id = P('id', 'AniList id or slug.', { path: true, value: '1' });
+  const tz = P('timezone', 'IANA time zone that decides where the day ends. Default UTC.', { placeholder: 'Asia/Dhaka' });
+  const SORTS = ['POPULARITY', 'SCORE', 'TRENDING', 'START_DATE', 'FAVOURITES', 'UPDATED_AT', 'ID'].flatMap((k) => [k + '_DESC', k + '_ASC']);
+  const filters = (n, q) => [
+    P('q', 'Words to find in titles and synonyms.', q ? { value: q } : {}),
+    P('genre', 'Genre name. Repeat it to require several. In the form, separate with commas.', { list: true, placeholder: 'Action, Drama' }),
+    P('tag', 'Tag name. Repeat it to require several.', { list: true, placeholder: 'Isekai' }),
+    P('year', 'Season year.', { placeholder: '2024' }),
+    P('season', 'WINTER, SPRING, SUMMER or FALL.', { options: ['WINTER', 'SPRING', 'SUMMER', 'FALL'] }),
+    P('format', 'TV, TV_SHORT, MOVIE, SPECIAL, OVA, ONA or MUSIC.', { options: ['TV', 'TV_SHORT', 'MOVIE', 'SPECIAL', 'OVA', 'ONA', 'MUSIC'] }),
+    P('status', 'FINISHED, RELEASING, NOT_YET_RELEASED, CANCELLED or HIATUS.', { options: ['FINISHED', 'RELEASING', 'NOT_YET_RELEASED', 'CANCELLED', 'HIATUS'] }),
+    P('sort', 'Default POPULARITY_DESC. Also SCORE, TRENDING, START_DATE, FAVOURITES, UPDATED_AT and ID, each with _DESC or _ASC.', { options: SORTS }),
+    page, perPage(n), adult
+  ];
+  const E = (path, what, sources, params = [], more = '') => ({ path, what, sources, params, more });
+  const PAGED = 'Answers with <code>page</code>, <code>perPage</code>, <code>total</code>, <code>hasNextPage</code> and <code>results</code>.';
+
+  const GROUPS = [
+    ['browse', 'Search and browse', [
+      E('/search', 'Search by title', [I, O], [P('query', 'Required, may be empty. Every word must match a title or synonym.', { value: 'naruto', required: true, keep: true }), page, perPage(20), adult], 'Most popular first. ' + PAGED),
+      E('/suggestions', 'Up to 8 matches for a search box', [I], [P('query', 'Required, not empty.', { value: 'one', required: true }), adult], 'Answers with <code>suggestions</code>: <code>id</code>, <code>title</code>, <code>title_romaji</code>, <code>poster</code>, <code>format</code>, <code>status</code>, <code>year</code> and <code>episodes</code>.'),
+      E('/filter', 'Filter and sort, 20 per page', [I, O], filters(20), 'Filters combine: a title must match all of them. ' + PAGED),
+      E('/multi-search', 'Search and filter together, 30 per page', [I, O], filters(30, 'sword'), 'The same parameters as <code>/filter</code>, with a larger default page.'),
+      E('/list', 'Every title with its full record', [I, O], [page, perPage(100, 500), P('ids_only', 'Return only AniList ids.', { check: true }), adult], 'Ordered by AniList id, for copying the whole catalog. ' + PAGED)
+    ]],
+    ['collections', 'Collections', [
+      E('/trending', 'Trending now', [I, O], [page, perPage(20), adult], PAGED),
+      E('/popular', 'Most popular of all time', [I, O], [page, perPage(20), adult], PAGED),
+      E('/recent', 'Airing now, newest start first', [I, O], [page, perPage(20), adult], PAGED),
+      E('/upcoming', 'Not released yet, most popular first', [I, O], [page, perPage(20), adult], PAGED),
+      E('/spotlight', '10 trending titles with a banner', [I, O], [adult], 'Answers with <code>results</code> only, each with its <code>description</code>.')
+    ]],
+    ['schedule', 'Airing schedule', [
+      E('/schedule', 'Every upcoming episode, soonest first', [I, O], [page, perPage(20), adult], 'Each result adds <code>next_episode</code>, <code>airingAt</code> (Unix seconds) and <code>timeUntilAiring</code> (seconds).'),
+      E('/schedule/today', 'Episodes airing before midnight', [I, O], [tz, page, perPage(20), adult], 'The same result shape as <code>/schedule</code>.'),
+      E('/schedule/thisweek', 'Episodes airing before the week ends', [I, O], [tz, page, perPage(20), adult], 'A week runs Monday to Sunday.')
+    ]],
+    ['title', 'One title', [
+      E('/info/{id}', 'Full details', [I, O], [id, adult], 'Up to 10 recommendations and Japanese voice actors. See <a href="#obj-info">full details</a>.'),
+      E('/anime/{id}/episodes', 'Episodes, mappings, artwork, trailers', [A, O], [id, adult], 'Also answers at <code>/episodes/{id}</code>. See <a href="#obj-episodes">the response</a>.'),
+      E('/anime/{id}/characters', 'Characters and voice actors', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.', { value: '5' }), adult], 'Answers with <code>characters</code>, plus paging fields when <code>per_page</code> is set.'),
+      E('/anime/{id}/relations', 'Sequels, prequels and side stories', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.'), adult], 'Answers with <code>id</code>, <code>title</code> and <code>relations</code>.'),
+      E('/anime/{id}/recommendations', 'What to watch next', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.', { value: '5' }), adult], 'Answers with <code>recommendations</code>, plus paging fields when <code>per_page</code> is set.')
+    ]],
+    ['reference', 'Reference lists', [
+      E('/genres', 'Every genre name', [I], [adult], 'Use these names with <code>genre</code>. <code>isAdult=true</code> adds Hentai.'),
+      E('/tags', 'Every tag name', [I], [], 'Use these names with <code>tag</code>.')
+    ]],
+    ['system', 'System', [
+      E('/health', 'Database checks and last sync', [O], [], 'Answers <code>ok</code>, <code>degraded</code> (a source database has a problem) or <code>down</code> with status 503.'),
+      E('/health/live', 'Is the server up?', [O], [], 'Touches no database, so it is cheap to ping.'),
+      E('/', 'A JSON list of endpoints', [O], [], 'Browsers get this page instead. Clients that do not ask for HTML get JSON.')
+    ]]
+  ];
+
+  const slugify = (path) => 'ep-' + (path.replace(/[{}]/g, '').replace(/^\//, '').replace(/\//g, '-') || 'index');
+  const marks = (sources) => {
+    const box = el('span', { className: 'marks', title: 'Data from ' + sources.map((s) => NAMES[s]).join(' and ') });
+    box.append(...sources.map((s) => el('span', { className: 'src ' + s })));
+    return box;
+  };
+
+  function buildUrl(ep, inputs) {
+    let path = ep.path;
+    const query = new URLSearchParams();
+    for (const p of ep.params) {
+      const input = inputs[p.name];
+      const value = p.check ? (input.checked ? 'true' : '') : input.value.trim();
+      if (p.path) path = path.replace('{id}', encodeURIComponent(value || '1'));
+      else if (p.list) value.split(',').map((v) => v.trim()).filter(Boolean).forEach((v) => query.append(p.name, v));
+      else if (value || p.keep) query.append(p.name, value);
+    }
+    const text = query.toString();
+    return path + (text ? '?' + text : '');
+  }
+
+  function tryIt(ep) {
+    const inputs = {};
+    const fields = el('div', { className: 'fields' });
+    for (const p of ep.params) {
+      let input;
+      if (p.options) {
+        input = el('select', {}, el('option', { value: '', textContent: 'Any' }), ...p.options.map((o) => el('option', { value: o, textContent: o })));
+        if (p.name === 'sort') input.firstChild.textContent = 'Default';
+      } else if (p.check) input = el('input', { type: 'checkbox' });
+      else input = el('input', { value: p.value || '', placeholder: p.placeholder || '' });
+      inputs[p.name] = input;
+      fields.append(p.check ? el('label', { className: 'check' }, input, p.name) : el('label', {}, p.name, input));
+    }
+
+    const url = el('code');
+    const curl = el('button', { type: 'button', textContent: 'Copy curl' });
+    const send = el('button', { type: 'submit', className: 'go', textContent: 'Send request' });
+    const state = el('p');
+    const out = el('code');
+    const result = el('div', { className: 'result', hidden: true }, state, el('pre', { tabIndex: 0 }, out));
+    state.setAttribute('role', 'status');
+    const form = el('form', { className: 'try' }, ...(ep.params.length ? [fields] : []), el('div', { className: 'addr' }, url, curl, send), result);
+
+    const draw = () => { url.textContent = buildUrl(ep, inputs); };
+    form.addEventListener('input', draw);
+    curl.addEventListener('click', () => copy(curl, 'curl "' + origin + buildUrl(ep, inputs) + '"'));
+    let seq = 0;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const mine = ++seq, started = performance.now(), path = buildUrl(ep, inputs);
+      result.hidden = false; out.textContent = ''; state.textContent = 'Waiting for ' + path; send.disabled = true;
+      try {
+        // Ask for JSON explicitly: at "/" a browser would otherwise be handed this page.
+        const r = await fetch(path, { signal: AbortSignal.timeout(30000), headers: { Accept: 'application/json' } });
+        const text = await r.text();
+        if (mine !== seq) return;
+        let shown = text;
+        try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch { /* not JSON: show as it is */ }
+        out.innerHTML = hl(shown.slice(0, 30000)) + (shown.length > 30000 ? '\n<span class="c">Preview cut at 30,000 characters.</span>' : '');
+        const partial = r.headers.get('X-Index-Status') === 'partial' ? ', partial data' : '';
+        state.replaceChildren(el('span', { className: 'dot ' + (r.ok ? 'ok' : 'bad') }), r.status + ', ' + Math.round(performance.now() - started) + ' ms, ' + (text.length / 1024).toFixed(1) + ' KB' + partial);
+      } catch (error) {
+        if (mine !== seq) return;
+        state.textContent = error.name === 'TimeoutError' ? 'No answer after 30 seconds. A sleeping host takes about a minute to wake; then send it again.' : 'The request did not reach the server. Check your connection and send it again.';
+      } finally {
+        if (mine === seq) send.disabled = false;
+      }
+    });
+    draw();
+    return form;
+  }
+
+  function endpoint(ep) {
+    const node = el('details', { className: 'ep', id: slugify(ep.path) });
+    node.dataset.find = (ep.path + ' ' + ep.what + ' ' + ep.params.map((p) => p.name).join(' ')).toLowerCase();
+    node.append(el('summary', {}, el('span', { className: 'verb', textContent: 'GET' }), el('span', { className: 'path', textContent: ep.path }), el('span', { className: 'what', textContent: ep.what }), marks(ep.sources)));
+    node.addEventListener('toggle', () => {
+      if (!node.open || node.querySelector('.body')) return;
+      const body = el('div', { className: 'body' });
+      const from = el('div', { className: 'from' }, ...ep.sources.map((s) => el('span', {}, el('span', { className: 'src ' + s }), NAMES[s])));
+      body.append(from);
+      if (ep.more) body.append(el('p', { innerHTML: ep.more }));
+      if (ep.params.length) {
+        const rows = ep.params.map((p) => el('tr', {}, el('td', {}, el('code', { textContent: p.name })), el('td', { textContent: (p.path ? 'In the path. ' : '') + p.note })));
+        body.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Parameter' }), el('th', { textContent: 'Description' }))), el('tbody', {}, ...rows))));
+      }
+      body.append(tryIt(ep));
+      node.append(body);
+    });
+    return node;
+  }
+
+  const link = (href, textContent) => el('li', {}, el('a', { href, textContent }));
+  const nav = $('#nav');
+  const heading = (title, items) => el('div', {}, el('strong', { textContent: title }), el('ul', {}, ...items));
+  nav.append(heading('Guide', [link('#start', 'Getting started'), link('#ids', 'Ids'), link('#paging', 'Paging'), link('#adult', 'Adult titles'), link('#compact', 'Compact responses')]));
+  for (const [key, title, list] of GROUPS) {
+    $('#groups').append(el('div', { className: 'group' }, el('h3', { id: key, textContent: title }), ...list.map(endpoint)));
+    nav.append(heading(title, list.map((ep) => { const li = link('#' + slugify(ep.path), ep.path); li.dataset.ep = slugify(ep.path); return li; })));
+  }
+  nav.append(heading('Reference', [link('#responses', 'Response objects'), link('#errors', 'Errors'), link('#data', 'How the data gets here'), link('#status', 'Status')]));
+
+  $('#find').addEventListener('input', (event) => {
+    const needle = event.target.value.trim().toLowerCase();
+    let found = 0;
+    for (const node of document.querySelectorAll('details.ep')) {
+      node.hidden = !node.dataset.find.includes(needle);
+      if (!node.hidden) found += 1;
+      const item = nav.querySelector('[data-ep="' + node.id + '"]');
+      if (item) item.hidden = node.hidden;
+    }
+    for (const group of document.querySelectorAll('.group')) group.hidden = !group.querySelector('details.ep:not([hidden])');
+    for (const block of nav.children) block.hidden = !block.querySelector('li:not([hidden])');
+    $('#none').hidden = found > 0;
+  });
+
+  // A link to an endpoint opens it.
+  const openTarget = () => {
+    const node = location.hash && document.getElementById(location.hash.slice(1));
+    if (node && node.matches('details.ep')) { node.open = true; node.scrollIntoView(); }
+  };
+  addEventListener('hashchange', openTarget);
+  nav.addEventListener('click', (event) => {
+    if (!event.target.closest('a')) return;
+    if (matchMedia('(max-width:62rem)').matches) $('#contents').open = false;
+    setTimeout(openTarget);
+  });
+  if (matchMedia('(max-width:62rem)').matches) $('#contents').open = false;
+  openTarget();
+
+  /* ---------- example objects ---------- */
+  const SAMPLES = {
+    list: `{
+  "id": 1,                        // AniList id
+  "orinkuId": 1,
+  "slug": "cowboy-bebop-1a2b3",
+  "title": { "romaji": "Cowboy Bebop", "english": "Cowboy Bebop", "native": "カウボーイビバップ" },
+  "bannerImage": "https://…",
+  "coverImage": { "large": "https://…", "extraLarge": "https://…", "color": "#f1785d" },
+  "format": "TV", "season": "SPRING", "seasonYear": 1998,
+  "episodes": 26, "duration": 24, "status": "FINISHED",
+  "averageScore": 86, "meanScore": 86, "popularity": 400000, "favourites": 28000,
+  "genres": ["Action", "Sci-Fi"],
+  "source": "ORIGINAL", "countryOfOrigin": "JP", "isAdult": false,
+  "studios": { "nodes": [{ "name": "Sunrise", "isAnimationStudio": true }] },
+  "nextAiringEpisode": null,
+  "startDate": { "year": 1998, "month": 4, "day": 3 },
+  "endDate": { "year": 1999, "month": 4, "day": 24 }
+}`,
+    info: `{
+  // everything in a list title, and:
+  "idMal": 1,
+  "description": "…",
+  "trending": 12,
+  "tags": [{ "name": "Space", "rank": 90, "isMediaSpoiler": false }],
+  "synonyms": ["…"], "hashtag": "…", "siteUrl": "https://anilist.co/anime/1",
+  "trailer": { "id": "…", "site": "youtube", "thumbnail": "https://…" },
+  "characters": { "edges": [{ "role": "MAIN", "node": {}, "voiceActors": [] }] },
+  "staff": { "edges": [] },
+  "relations": { "edges": [{ "relationType": "SIDE_STORY", "node": {} }] },
+  "recommendations": { "nodes": [{ "rating": 100, "mediaRecommendation": {} }] },
+  "externalLinks": [], "streamingEpisodes": [],
+  "stats": { "scoreDistribution": [], "statusDistribution": [] }
+}`,
+    episodes: `{
+  "id": 1, "orinkuId": 1, "slug": "cowboy-bebop-1a2b3",
+  "totalEpisodes": 26,
+  "mappings": {
+    "anidb": 23, "mal": 1, "anilist": 1, "kitsu": 1, "tvdb": 76885,
+    "tmdb": { "tv": 30991, "movie": [] }, "imdb": ["tt0213338"],
+    "livechart": null, "anisearch": null, "animePlanet": null, "animeNewsNetwork": null,
+    "animeCountdown": null, "simkl": null, "notifyMoe": null
+  },
+  "episodes": [{
+    "number": 1, "season": 1, "episode": 1, "absoluteNumber": 1,
+    "title": "Asteroid Blues", "titleEn": "Asteroid Blues",
+    "overview": "…", "overviewEn": "…",
+    "aired": "1998-10-24", "image": "https://…", "imageSource": "tvdb"
+  }],
+  "artworks": [{
+    "url": "https://…", "thumbnail": "https://…", "type": "logo",
+    "width": 800, "height": 310, "language": "eng",
+    "source": "tvdb", "providerType": null, "score": 100, "includesText": true
+  }],
+  "trailers": [{
+    "id": "…", "url": "https://www.youtube.com/watch?v=…", "site": "youtube",
+    "name": null, "type": null, "scope": "entry", "source": "anilist",
+    "language": null, "thumbnail": "https://…"
+  }],
+  "updatedAt": "2026-12-25 12:00:00+00"
+}`
+  };
+  for (const code of document.querySelectorAll('[data-sample]')) code.innerHTML = hl(SAMPLES[code.dataset.sample]);
+
+  /* ---------- status ---------- */
+  const pill = $('#pill');
+  const DBS = [['#db-meta', 'meta'], ['#db-indexer', 'indexer'], ['#db-anilink', 'anilink']];
   const REASONS = { timeout: 'Timed out', unreachable: 'Unreachable', login_failed: 'Login failed', no_permission: 'No permission', schema_mismatch: 'Schema mismatch', error: 'Error' };
   const setPill = (text, cls) => { pill.children[0].className = 'dot ' + cls; pill.children[1].textContent = text; };
-  const setDb = (id, cls, text) => { const el = $('#' + id); el.querySelector('.dot').className = 'dot ' + cls; el.querySelector('small').textContent = text; };
-  const getJson = async (url, ms) => (await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' })).json();
-  function rel(s) {
-    const d = new Date(String(s).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)$/, '$1:00'));
+  const setDb = (sel, cls, text) => { $(sel + ' .dot').className = 'dot ' + cls; $(sel + ' small').textContent = text; };
+  function ago(stamp) {
+    const d = new Date(String(stamp).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)$/, '$1:00'));
     if (isNaN(d)) return '';
     const m = Math.max(0, Math.round((Date.now() - d) / 60000)), f = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
     return m < 60 ? f.format(-m, 'minute') : m < 2880 ? f.format(-Math.round(m / 60), 'hour') : f.format(-Math.round(m / 1440), 'day');
   }
 
-  // 1) /health/live answers without touching a database, so we know the API itself is up.
-  // 2) /health then checks each database and says why one failed.
+  // /health/live answers without a database, so it tells us the API itself is up before /health checks the rest.
   async function checkStatus(attempt = 1) {
-    setPill('Checking status…', '');
-    for (const [id] of dbs) setDb(id, '', 'Checking…');
-    try { await getJson('/health/live', 15000); }
+    setPill('Checking status', '');
+    for (const [sel] of DBS) setDb(sel, '', 'Checking');
+    try { await getJson('/health/live', 15000, { cache: 'no-store' }); }
     catch {
-      if (attempt < 3) { setPill('Waking the API…', 'warn'); setTimeout(() => checkStatus(attempt + 1), 4000); return; }
-      setPill('Could not reach the API', 'bad');
-      for (const [id] of dbs) setDb(id, '', 'Unknown');
+      if (attempt < 3) { setPill('Waking the API', 'warn'); setTimeout(() => checkStatus(attempt + 1), 4000); return; }
+      setPill('API unreachable', 'bad');
+      for (const [sel] of DBS) setDb(sel, '', 'Unknown');
       return;
     }
-    setPill('API online, checking databases…', 'ok');
     try {
-      const h = await getJson('/health', 25000);
+      const h = await getJson('/health', 25000, { cache: 'no-store' });
       if (h.status === 'ok') setPill('All systems working', 'ok');
-      else if (h.status === 'degraded') setPill('Working, but a data source has a problem', 'warn');
-      else setPill('The service is down', 'bad');
-      for (const [id, key] of dbs) {
-        const ok = h[key] === 'ok', c = h.checks && h.checks[key];
-        setDb(id, ok ? 'ok' : 'bad', ok ? 'Working' + (c ? ' · ' + c.ms + ' ms' : '') : (REASONS[c && c.reason] || 'Unreachable'));
+      else if (h.status === 'degraded') setPill('A data source has a problem', 'warn');
+      else setPill('Service down', 'bad');
+      for (const [sel, key] of DBS) {
+        const ok = h[key] === 'ok', check = h.checks?.[key];
+        setDb(sel, ok ? 'ok' : 'bad', ok ? 'Working, ' + check.ms + ' ms' : REASONS[check?.reason] || 'Unreachable');
       }
-      if (h.cards != null) {
-        const when = h.lastSync && h.lastSync.finishedAt ? rel(h.lastSync.finishedAt) : '';
-        $('#sync').textContent = h.cards.toLocaleString() + ' titles cached' + (when ? ', last synced ' + when : '') + '.';
+      if (h.counts) {
+        const when = h.lastSync?.finishedAt ? ago(h.lastSync.finishedAt) : '';
+        $('#sync').textContent = h.counts.anime.toLocaleString('en') + ' titles, ' + h.counts.linked.toLocaleString('en') + ' with AniLink data' + (when ? '. Last sync ' + when + '.' : '. Not synced yet.');
       }
     } catch {
-      setPill('API online, but the database check failed', 'warn');
-      for (const [id] of dbs) setDb(id, '', 'Unknown');
+      setPill('Database check failed', 'warn');
+      for (const [sel] of DBS) setDb(sel, '', 'Unknown');
     }
   }
   $('#recheck').addEventListener('click', () => checkStatus());
   checkStatus();
+})();
 </script>
 </body>
 </html>
