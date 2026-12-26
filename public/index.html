@@ -251,7 +251,7 @@
       <h3 id="obj-info">Full details</h3>
       <p class="soft">Returned by <code>/info/{id}</code>.</p>
       <div class="sample"><pre tabindex="0"><code data-sample="info"></code></pre></div>
-      <h3 id="obj-episodes">Episodes, artwork and trailers</h3>
+      <h3 id="obj-episodes">Episodes and mapping ids</h3>
       <p class="soft">Returned by <code>/anime/{id}/episodes</code>. A title AniLink does not have still answers, with <code>mappings: null</code> and empty lists.</p>
       <div class="sample"><pre tabindex="0"><code data-sample="episodes"></code></pre></div>
     </section>
@@ -324,7 +324,7 @@
   /* ---------- base URL and first request ---------- */
   $('#base').textContent = origin;
   $('#copy-base').addEventListener('click', (e) => copy(e.target, origin));
-  $('#quick').innerHTML = hl('curl "' + origin + '/trending?per_page=5"\n\n// JavaScript\nconst res = await fetch("' + origin + '/anime/21/episodes");\nconst { orinkuId, episodes, trailers } = await res.json();').replace(/^curl/, '<span class="k">curl</span>');
+  $('#quick').innerHTML = hl('curl "' + origin + '/trending?per_page=5"\n\n// JavaScript\nconst res = await fetch("' + origin + '/anime/21/episodes");\nconst { orinkuId, episodes, mappings } = await res.json();').replace(/^curl/, '<span class="k">curl</span>');
 
   /* ---------- the record panel ---------- */
   const poster = $('#poster'), matches = $('#matches');
@@ -354,7 +354,7 @@
       fill($('#r-indexer'), [['AniList id', a.id], ['Format', [human(a.format), a.seasonYear].filter(Boolean).join(', ') || null],
         ['Status', human(a.status)], ['Score', a.averageScore != null ? a.averageScore + ' of 100' : null]]);
       const ids = Object.entries(e.mappings || {}).filter(([k, v]) => k !== 'anilist' && (typeof v === 'number' || typeof v === 'string'));
-      fill($('#r-anilink'), [['Episodes', e.totalEpisodes], ['Artwork', e.artworks.length], ['Trailers', e.trailers.length],
+      fill($('#r-anilink'), [['Episodes', e.totalEpisodes], ['Artwork', a.artworks.length], ['Trailers', a.trailers.length],
         ['Also on', ids.slice(0, 5).map(([k, v]) => k + ' ' + v).join(', ') || null]]);
     } catch (error) {
       if (mine !== lookupSeq) return;
@@ -444,8 +444,8 @@
       E('/schedule/thisweek', 'Episodes airing before the week ends', [I, O], [tz, page, perPage(20), adult], 'A week runs Monday to Sunday.')
     ]],
     ['title', 'One title', [
-      E('/info/{id}', 'Full details', [I, O], [id, adult], 'Up to 10 recommendations and Japanese voice actors. See <a href="#obj-info">full details</a>.'),
-      E('/anime/{id}/episodes', 'Episodes, mappings, artwork, trailers', [A, O], [id, adult], 'Also answers at <code>/episodes/{id}</code>. See <a href="#obj-episodes">the response</a>.'),
+      E('/info/{id}', 'Full details, artwork and trailers', [I, A, O], [id, adult], 'Everything a title page needs, apart from the episode list: AniList details, plus <code>artworks</code> and <code>trailers</code> from AniLink. Up to 10 recommendations and Japanese voice actors. See <a href="#obj-info">full details</a>.'),
+      E('/anime/{id}/episodes', 'Episodes and mapping ids', [A, O], [id, adult], 'Also answers at <code>/episodes/{id}</code>. See <a href="#obj-episodes">the response</a>.'),
       E('/anime/{id}/characters', 'Characters and voice actors', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.', { value: '5' }), adult], 'Answers with <code>characters</code>, plus paging fields when <code>per_page</code> is set.'),
       E('/anime/{id}/relations', 'Sequels, prequels and side stories', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.'), adult], 'Answers with <code>id</code>, <code>title</code> and <code>relations</code>.'),
       E('/anime/{id}/recommendations', 'What to watch next', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.', { value: '5' }), adult], 'Answers with <code>recommendations</code>, plus paging fields when <code>per_page</code> is set.')
@@ -624,7 +624,19 @@
   "relations": { "edges": [{ "relationType": "SIDE_STORY", "node": {} }] },
   "recommendations": { "nodes": [{ "rating": 100, "mediaRecommendation": {} }] },
   "externalLinks": [], "streamingEpisodes": [],
-  "stats": { "scoreDistribution": [], "statusDistribution": [] }
+  "stats": { "scoreDistribution": [], "statusDistribution": [] },
+
+  // from AniLink; empty lists when it has none
+  "artworks": [{
+    "url": "https://…", "thumbnail": "https://…", "type": "logo",
+    "width": 800, "height": 310, "language": "eng",
+    "source": "tvdb", "providerType": null, "score": 100, "includesText": true
+  }],
+  "trailers": [{
+    "id": "…", "url": "https://www.youtube.com/watch?v=…", "site": "youtube",
+    "name": null, "type": null, "scope": "entry", "source": "anilist",
+    "language": null, "thumbnail": "https://…"
+  }]
 }`,
     episodes: `{
   "id": 1, "orinkuId": 1, "slug": "cowboy-bebop-1a2b3",
@@ -640,16 +652,6 @@
     "title": "Asteroid Blues", "titleEn": "Asteroid Blues",
     "overview": "…", "overviewEn": "…",
     "aired": "1998-10-24", "image": "https://…", "imageSource": "tvdb"
-  }],
-  "artworks": [{
-    "url": "https://…", "thumbnail": "https://…", "type": "logo",
-    "width": 800, "height": 310, "language": "eng",
-    "source": "tvdb", "providerType": null, "score": 100, "includesText": true
-  }],
-  "trailers": [{
-    "id": "…", "url": "https://www.youtube.com/watch?v=…", "site": "youtube",
-    "name": null, "type": null, "scope": "entry", "source": "anilist",
-    "language": null, "thumbnail": "https://…"
   }],
   "updatedAt": "2026-12-25 12:00:00+00"
 }`

@@ -14,7 +14,8 @@ const EXTRAS: Json = {
 };
 
 detail.get('/info/:id', async (c) => {
-  const media = withIds(await one(c));
+  const row = await one(c);
+  const media = withIds(row);
   if (media.recommendations) media.recommendations.nodes = (media.recommendations.nodes ?? []).slice(0, 10);
   await tidyLinks([media], adultAllowed(c));
   c.header('X-Index-Status', '_extrasAt' in media ? 'complete' : 'partial');
@@ -22,10 +23,12 @@ detail.get('/info/:id', async (c) => {
   delete media.mainStudios;
   delete media._extrasAt;
   freshAiring(media);
+  const [art] = await sql`SELECT artworks, trailers FROM anime_anilink WHERE orinku_id = ${row.orinkuId}`;
   delete media.characters?.pageInfo;
   delete media.recommendations?.pageInfo;
   for (const e of media.characters?.edges ?? []) e.voiceActors = (e.voiceActors ?? []).filter((v: Json) => v.languageV2 === 'Japanese');
-  return c.json(ordered(strictInfo(media, strict)));
+  // The indexer's record, plus AniLink's artwork and trailers. AniList's own `trailer` stays as it was.
+  return c.json({ ...ordered(strictInfo(media, strict)), artworks: art?.artworks ?? [], trailers: art?.trailers ?? [] });
 });
 
 /** page / per_page are checked before the title is looked up, as in the indexer. No per_page means "everything". */
@@ -90,11 +93,11 @@ detail.get('/anime/:id/relations', async (c) => {
   return c.json({ ...out, page: p, perPage, total: edges.length, hasNextPage: p * perPage < edges.length, relations: edges.slice((p - 1) * perPage, p * perPage) });
 });
 
-/** Everything saved from AniLink for one title. */
+/** The ids and episode list saved from AniLink. Artwork and trailers are part of /info. */
 async function episodes(c: Context) {
   const row = await one(c);
   const [link] = await sql`
-    SELECT mappings, episodes, artworks, trailers, updated_at FROM anime_anilink WHERE orinku_id = ${row.orinkuId}`;
+    SELECT mappings, episodes, updated_at FROM anime_anilink WHERE orinku_id = ${row.orinkuId}`;
   return c.json({
     id: row.anilistId,
     orinkuId: row.orinkuId,
@@ -102,8 +105,6 @@ async function episodes(c: Context) {
     totalEpisodes: link?.episodes.length ?? 0,
     mappings: link?.mappings ?? null,
     episodes: link?.episodes ?? [],
-    artworks: link?.artworks ?? [],
-    trailers: link?.trailers ?? [],
     updatedAt: link?.updated_at ?? null
   });
 }

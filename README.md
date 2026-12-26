@@ -62,8 +62,9 @@ Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as A
 | `/trending`, `/popular`, `/recent`, `/upcoming`, `/spotlight` | Collections |
 | `/schedule`, `/schedule/today`, `/schedule/thisweek` | Airing schedule |
 | `/genres`, `/tags` | Fixed lists |
-| `/info/{id}`, `/anime/{id}/characters`, `/relations`, `/recommendations` | One title |
-| `/anime/{id}/episodes` (also `/episodes/{id}`) | Saved AniLink data: `mappings`, `episodes`, `artworks`, `trailers` |
+| `/info/{id}` | One title, with AniLink's `artworks` and `trailers` |
+| `/anime/{id}/characters`, `/relations`, `/recommendations` | Parts of one title |
+| `/anime/{id}/episodes` (also `/episodes/{id}`) | Saved AniLink data: `mappings` and `episodes` |
 | `/health`, `/health/live` | Status |
 
 ## 🧩 Changing things
