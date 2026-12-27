@@ -222,7 +222,7 @@
       <div class="sample"><pre tabindex="0"><code id="quick"></code></pre></div>
       <dl class="facts">
         <div id="ids"><dt>Ids</dt><dd><p>Where a path has <code>{id}</code>, use an AniList id such as <code>21</code>, or the slug from a response. <code>orinkuId</code> is for your own references and is not accepted in paths.</p></dd></div>
-        <div id="paging"><dt>Paging</dt><dd><p>Lists take <code>page</code> (from 1) and <code>per_page</code> (at most 50, or 500 on <code>/list</code>) and answer with <code>page</code>, <code>perPage</code>, <code>total</code>, <code>hasNextPage</code> and <code>results</code>.</p></dd></div>
+        <div id="paging"><dt>Paging</dt><dd><p>Lists take <code>page</code> (from 1) and <code>per_page</code> (at most 50) and answer with <code>page</code>, <code>perPage</code>, <code>total</code>, <code>hasNextPage</code> and <code>results</code>.</p></dd></div>
         <div id="adult"><dt>Adult titles</dt><dd><p>Hidden unless you send <code>isAdult=true</code>, and only when the server runs with <code>INCLUDE_ADULT=true</code>.</p></dd></div>
         <div id="compact"><dt>Compact responses</dt><dd><p>With <code>API_COMPACT_RESPONSES=true</code>, the default, related titles, characters and cover images carry fewer fields. Set it to <code>false</code> on the server for everything.</p></dd></div>
         <div id="caching"><dt>Caching and CORS</dt><dd><p>Successful answers may be cached for 60 seconds (health checks are never cached). Browsers on any origin can call the API unless the server limits <code>CORS_ORIGINS</code>.</p></dd></div>
@@ -240,7 +240,7 @@
       </ul>
       <div id="groups"></div>
       <p class="soft" id="none" hidden>No endpoint matches. Try a shorter word, such as <code>search</code>.</p>
-      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/list /search /multi-search /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
+      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/search /multi-search /az-list/{letter} /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
     </section>
 
     <section id="responses">
@@ -414,6 +414,7 @@
   const perPage = (n, max = 50) => P('per_page', 'Results per page. Default ' + n + ', at most ' + max + '.', { placeholder: String(n), value: '5' });
   const adult = P('isAdult', 'Include adult titles.', { check: true });
   const id = P('id', 'AniList id or slug.', { path: true, value: '1' });
+  const letter = P('letter', 'A to Z, or other for titles that start with anything else (digits, symbols, other scripts).', { path: true, value: 'a' });
   const tz = P('timezone', 'IANA time zone that decides where the day ends. Default UTC.', { placeholder: 'Asia/Tokyo' });
   const SORTS = ['POPULARITY', 'SCORE', 'TRENDING', 'START_DATE', 'FAVOURITES', 'UPDATED_AT', 'ID'].flatMap((k) => [k + '_DESC', k + '_ASC']);
   const filters = (n, q) => [
@@ -434,8 +435,8 @@
   const GROUPS = [
     ['browse', 'Search and browse', [
       E('/search', 'Search by title', [I, O], [P('query', 'Required, may be empty. Every word must match a title or synonym.', { value: 'naruto', required: true, keep: true }), page, perPage(20), adult], 'Most popular first. Results leave out <code>tags</code>. ' + PAGED),
-      E('/multi-search', 'Search and filter together, 30 per page', [I, O], filters(30, 'sword'), 'Filters combine: a title must match all of them. ' + PAGED),
-      E('/list', 'Every title with its full record', [I, O], [page, perPage(100, 500), P('ids_only', 'Return only AniList ids.', { check: true }), adult], 'Ordered by AniList id, for copying the whole catalog. ' + PAGED)
+      E('/az-list/{letter}', 'Titles by first letter, A to Z', [I, O], [letter, page, perPage(20), adult], 'Sorted by title (English, else romaji). <code>other</code> collects every title that does not start with a letter. Answers with <code>letter</code> and then ' + PAGED.replace('Answers with ', '')),
+      E('/multi-search', 'Search and filter together, 30 per page', [I, O], filters(30, 'sword'), 'Filters combine: a title must match all of them. ' + PAGED)
     ]],
     ['collections', 'Collections', [
       E('/trending', 'Trending now', [I, A, O], [page, perPage(20), adult], PAGED + MEDIA),
@@ -484,7 +485,7 @@
     for (const p of ep.params) {
       const input = inputs[p.name];
       const value = p.check ? (input.checked ? 'true' : '') : input.value.trim();
-      if (p.path) path = path.replace('{id}', encodeURIComponent(value || '1'));
+      if (p.path) path = path.replace('{' + p.name + '}', encodeURIComponent(value || p.value || '1'));
       else if (p.list) value.split(',').map((v) => v.trim()).filter(Boolean).forEach((v) => query.append(p.name, v));
       else if (value || p.keep) query.append(p.name, value);
     }

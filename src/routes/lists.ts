@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
-import { adultAllowed, bad, int, orderBy, page, tidyLinks, withIds, withMedia, type Row, type Where } from '../queries.js';
-import { freshAiring, ordered, slim, windowEnd } from '../shape.js';
+import { adultAllowed, bad, int, orderBy, page, withIds, withMedia, type Row, type Where } from '../queries.js';
+import { slim, windowEnd } from '../shape.js';
 
 export const lists = new Hono();
 const strict = Config.strictShape;
 
-type Query = { search?: string; sort?: string; status?: string; where?: Where; perPage: number; tags?: boolean; description?: boolean; color?: boolean };
+type Query = { search?: string; sort?: string; order?: string; status?: string; where?: Where; perPage: number; tags?: boolean; description?: boolean; color?: boolean };
 
 async function slimPage(c: Context, q: Query) {
   const where: Where = [...(q.where ?? [])];
@@ -18,7 +18,7 @@ async function slimPage(c: Context, q: Query) {
     for (const word of q.search.match(/[\p{L}\p{N}_]+/gu) ?? [q.search.trim()]) where.push(sql`search_text ILIKE ${like(word)}`);
   }
   if (q.status) where.push(sql`status = ${q.status.toUpperCase()}`);
-  const data = await page(where, orderBy(q.sort ?? 'POPULARITY_DESC'), int(c, 'page', 1, 100000), int(c, 'per_page', q.perPage, 50), adultAllowed(c));
+  const data = await page(where, q.order ?? orderBy(q.sort ?? 'POPULARITY_DESC'), int(c, 'page', 1, 100000), int(c, 'per_page', q.perPage, 50), adultAllowed(c));
   return { ...data, results: data.results.map((x) => slim(x, { tags: q.tags, description: q.description, color: q.color, strict })) };
 }
 
@@ -53,6 +53,20 @@ lists.get('/multi-search', async (c) => {
   return c.json(await slimPage(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage: 30, color: true }));
 });
 
+// A-Z list: titles by their first character. The key is the English title, else romaji, else native, lower-cased.
+const TITLE_KEY = `lower(coalesce(nullif(payload->'title'->>'english', ''), nullif(payload->'title'->>'romaji', ''), nullif(payload->'title'->>'native', ''), ''))`;
+const titleKey = sql.unsafe(TITLE_KEY);
+
+// `other` holds every title that does not start with a letter A-Z: digits, symbols, other scripts.
+const OTHER = 'other';
+lists.get('/az-list/:letter', async (c) => {
+  const letter = (c.req.param('letter') ?? '').toLowerCase();
+  if (letter !== OTHER && !/^[a-z]$/.test(letter)) throw bad(`letter must be a single letter A-Z, or ${OTHER}`, 422);
+  const where = letter === OTHER ? sql`${titleKey} !~ '^[a-z]'` : sql`left(${titleKey}, 1) = ${letter}`;
+  const data = await slimPage(c, { where: [where], order: `${TITLE_KEY} COLLATE "C", anilist_id`, perPage: 20, tags: false, color: true });
+  return c.json({ letter: letter === OTHER ? OTHER : letter.toUpperCase(), ...data });
+});
+
 const collection = (q: Omit<Query, 'perPage'>) => async (c: Context) => {
   const data = await slimPage(c, { ...q, perPage: 20, tags: false, color: true });
   return c.json({ ...data, results: await withMedia(data.results) });
@@ -66,23 +80,6 @@ lists.get('/upcoming', collection({ status: 'NOT_YET_RELEASED' }));
 lists.get('/spotlight', async (c) => {
   const data = await page([sql`coalesce(payload->>'bannerImage', '') <> ''`], orderBy('TRENDING_DESC'), 1, 10, adultAllowed(c));
   return c.json({ results: await withMedia(data.results.map((x) => slim(x, { tags: false, description: true, color: true, strict }))) });
-});
-
-lists.get('/list', async (c) => {
-  const p = int(c, 'page', 1, 100000);
-  const n = int(c, 'per_page', 100, 500);
-  const adult = adultAllowed(c);
-  const data = await page([], 'anilist_id ASC', p, n, adult);
-  if (c.req.query('ids_only') === 'true') return c.json({ ...data, results: data.results.map((x) => x.id) });
-  await tidyLinks(data.results, adult);
-  return c.json({
-    ...data,
-    results: data.results.map((x) => {
-      delete x.mainStudios;
-      delete x._extrasAt;
-      return ordered(freshAiring(x));
-    })
-  });
 });
 
 async function schedule(c: Context, period?: 'today' | 'thisweek') {

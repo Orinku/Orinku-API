@@ -58,7 +58,8 @@ Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as A
 
 | Endpoint | Returns |
 |---|---|
-| `/list`, `/search?query=`, `/multi-search` | Browsing and search |
+| `/search?query=`, `/multi-search` | Browsing and search |
+| `/az-list/{letter}` | Titles starting with a letter, A to Z, sorted by title. `other` lists titles that start with anything else: digits, symbols, other scripts |
 | `/trending`, `/popular`, `/recent`, `/upcoming`, `/spotlight` | Collections |
 | `/schedule`, `/schedule/today`, `/schedule/thisweek` | Airing schedule |
 | `/genres`, `/tags` | Fixed lists |
