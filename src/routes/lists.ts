@@ -37,31 +37,20 @@ function filters(c: Context): Where {
   return where;
 }
 
-/** As in the indexer, /search accepts an empty query and /suggestions does not. */
-function required(c: Context, allowEmpty = false): string {
+/** As in the indexer, /search requires the query parameter but accepts it empty. */
+function required(c: Context): string {
   const value = c.req.query('query');
-  if (value === undefined || (!allowEmpty && value === '')) throw bad('query is required', 422);
+  if (value === undefined) throw bad('query is required', 422);
   return value;
 }
 
-lists.get('/search', async (c) => c.json(await slimPage(c, { search: required(c, true), perPage: 20, color: true })));
+// Results leave out tags; use /multi-search or /info/{id} for those.
+lists.get('/search', async (c) => c.json(await slimPage(c, { search: required(c), perPage: 20, tags: false, color: true })));
 
-const filtered = (perPage: number) => async (c: Context) => {
+// Search and filter in one: every parameter is optional and they all combine.
+lists.get('/multi-search', async (c) => {
   if (c.req.query('q') === '') throw bad('q must not be empty', 422);
-  return c.json(await slimPage(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage, color: true }));
-};
-lists.get('/filter', filtered(20));
-lists.get('/multi-search', filtered(30));
-
-lists.get('/suggestions', async (c) => {
-  const data = await slimPage(c, { search: required(c), perPage: 8 });
-  return c.json({
-    suggestions: data.results.slice(0, 8).map((x) => ({
-      id: x.id, title: x.title?.english ?? x.title?.romaji ?? null, title_romaji: x.title?.romaji ?? null,
-      poster: x.coverImage?.large ?? null, ...(strict ? {} : { coverImage: x.coverImage ?? {} }),
-      format: x.format ?? null, status: x.status ?? null, year: x.startDate?.year ?? null, episodes: x.episodes ?? null
-    }))
-  });
+  return c.json(await slimPage(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage: 30, color: true }));
 });
 
 const collection = (q: Omit<Query, 'perPage'>) => async (c: Context) => {

@@ -58,7 +58,7 @@ Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as A
 
 | Endpoint | Returns |
 |---|---|
-| `/list`, `/search?query=`, `/filter`, `/multi-search`, `/suggestions?query=` | Browsing and search |
+| `/list`, `/search?query=`, `/multi-search` | Browsing and search |
 | `/trending`, `/popular`, `/recent`, `/upcoming`, `/spotlight` | Collections |
 | `/schedule`, `/schedule/today`, `/schedule/thisweek` | Airing schedule |
 | `/genres`, `/tags` | Fixed lists |

@@ -240,7 +240,7 @@
       </ul>
       <div id="groups"></div>
       <p class="soft" id="none" hidden>No endpoint matches. Try a shorter word, such as <code>search</code>.</p>
-      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/list /search /multi-search /filter /suggestions /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
+      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/list /search /multi-search /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
     </section>
 
     <section id="responses">
@@ -385,14 +385,14 @@
     matches.replaceChildren();
     if (/^\d+$/.test(text) || /^[a-z0-9]+(-[a-z0-9]+)+-[0-9a-f]{5}$/.test(text)) return show(text, mine);
     blank('Searching', '');
-    calls('/suggestions?query=' + text);
+    calls('/search?per_page=8&query=' + text);
     try {
-      const { suggestions } = await getJson('/suggestions?query=' + encodeURIComponent(text));
+      const { results: suggestions } = await getJson('/search?per_page=8&query=' + encodeURIComponent(text));
       if (mine !== lookupSeq) return;
       if (!suggestions.length) return blank('No matches', 'Nothing is called "' + text + '". Try fewer words.');
       if (suggestions.length > 1) {
         matches.append(...suggestions.slice(0, 5).map((s) => {
-          const b = el('button', { type: 'button', textContent: s.title || s.title_romaji || String(s.id) });
+          const b = el('button', { type: 'button', textContent: s.title?.english || s.title?.romaji || String(s.id) });
           b.addEventListener('click', () => show(String(s.id)));
           return b;
         }));
@@ -433,10 +433,8 @@
 
   const GROUPS = [
     ['browse', 'Search and browse', [
-      E('/search', 'Search by title', [I, O], [P('query', 'Required, may be empty. Every word must match a title or synonym.', { value: 'naruto', required: true, keep: true }), page, perPage(20), adult], 'Most popular first. ' + PAGED),
-      E('/suggestions', 'Up to 8 matches for a search box', [I], [P('query', 'Required, not empty.', { value: 'one', required: true }), adult], 'Answers with <code>suggestions</code>: <code>id</code>, <code>title</code>, <code>title_romaji</code>, <code>poster</code>, <code>format</code>, <code>status</code>, <code>year</code> and <code>episodes</code>.'),
-      E('/filter', 'Filter and sort, 20 per page', [I, O], filters(20), 'Filters combine: a title must match all of them. ' + PAGED),
-      E('/multi-search', 'Search and filter together, 30 per page', [I, O], filters(30, 'sword'), 'The same parameters as <code>/filter</code>, with a larger default page.'),
+      E('/search', 'Search by title', [I, O], [P('query', 'Required, may be empty. Every word must match a title or synonym.', { value: 'naruto', required: true, keep: true }), page, perPage(20), adult], 'Most popular first. Results leave out <code>tags</code>. ' + PAGED),
+      E('/multi-search', 'Search and filter together, 30 per page', [I, O], filters(30, 'sword'), 'Filters combine: a title must match all of them. ' + PAGED),
       E('/list', 'Every title with its full record', [I, O], [page, perPage(100, 500), P('ids_only', 'Return only AniList ids.', { check: true }), adult], 'Ordered by AniList id, for copying the whole catalog. ' + PAGED)
     ]],
     ['collections', 'Collections', [
