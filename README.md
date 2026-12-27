@@ -18,7 +18,7 @@
 Orinku keeps its own copy of the AniList indexer, gives every title a permanent **Orinku id**, adds AniLink's mappings, episodes, artworks and trailers, and serves JSON from its own database only.
 
 ```
-indexer DB  ──stage 1──►  anime (orinku_id) + anime_detail_page  ──┐
+AniList DB  ──stage 1──►  anime (orinku_id) + anime_detail_page  ──┐
                                                                    ├──► Orinku API
 AniLink DB  ──stage 2──►  anime_anilink (matched by AniList id)  ──┘
 ```
