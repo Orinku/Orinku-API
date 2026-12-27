@@ -91,7 +91,7 @@
   .layer.orinku { --c:var(--fox); } .layer.indexer { --c:var(--sky); } .layer.anilink { --c:var(--lilac); }
   .record-note { padding:.65rem 1.1rem; border-top:1px solid var(--rule); font-size:.875rem; color:var(--mist); margin:0; max-width:none; }
 
-  .docs { display:grid; grid-template-columns:13.5rem minmax(0,1fr); gap:3rem; align-items:start; border-top:1px solid var(--rule); }
+  .docs { display:grid; grid-template-columns:16rem minmax(0,1fr); gap:2.5rem; align-items:start; border-top:1px solid var(--rule); }
   nav.side { position:sticky; top:3.75rem; max-height:calc(100vh - 3.75rem); overflow:auto; padding:2rem .25rem; font-size:.925rem; }
   nav.side input { width:100%; margin-bottom:1rem; }
   nav.side summary { display:none; }
@@ -111,6 +111,7 @@
   .legend { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; margin:0 0 1rem; padding:0; list-style:none; font-size:.875rem; color:var(--mist); }
   .legend li { display:flex; align-items:center; gap:.45rem; }
   .src { display:inline-block; width:.55rem; height:.55rem; border-radius:2px; flex:none; }
+  .src.off { box-shadow:inset 0 0 0 1px var(--edge); }
   .src.orinku { background:var(--fox); } .src.indexer { background:var(--sky); } .src.anilink { background:var(--lilac); }
 
   details.ep { border-top:1px solid var(--rule); }
@@ -231,7 +232,7 @@
 
     <section id="endpoints">
       <h2>Endpoints</h2>
-      <p class="soft">Open one to see its parameters and send a request. The squares show where its data comes from.</p>
+      <p class="soft">Open one to see its parameters and send a request. The squares show where its data comes from, one column per source; an empty square means none.</p>
       <ul class="legend">
         <li><span class="src orinku"></span>Orinku</li>
         <li><span class="src indexer"></span>AniList indexer</li>
@@ -439,10 +440,10 @@
       E('/list', 'Every title with its full record', [I, O], [page, perPage(100, 500), P('ids_only', 'Return only AniList ids.', { check: true }), adult], 'Ordered by AniList id, for copying the whole catalog. ' + PAGED)
     ]],
     ['collections', 'Collections', [
-      E('/trending', 'Trending now', [I, O], [page, perPage(20), adult], PAGED),
-      E('/popular', 'Most popular of all time', [I, O], [page, perPage(20), adult], PAGED),
-      E('/recent', 'Airing now, newest start first', [I, O], [page, perPage(20), adult], PAGED),
-      E('/upcoming', 'Not released yet, most popular first', [I, O], [page, perPage(20), adult], PAGED),
+      E('/trending', 'Trending now', [I, A, O], [page, perPage(20), adult], PAGED + MEDIA),
+      E('/popular', 'Most popular of all time', [I, A, O], [page, perPage(20), adult], PAGED + MEDIA),
+      E('/recent', 'Airing now, newest start first', [I, A, O], [page, perPage(20), adult], PAGED + MEDIA),
+      E('/upcoming', 'Not released yet, most popular first', [I, A, O], [page, perPage(20), adult], PAGED + MEDIA),
       E('/spotlight', '10 trending titles with a banner', [I, A, O], [adult], 'Answers with <code>results</code> only, each with its <code>description</code>.' + MEDIA)
     ]],
     ['schedule', 'Airing schedule', [
@@ -470,9 +471,12 @@
   ];
 
   const slugify = (path) => 'ep-' + (path.replace(/[{}]/g, '').replace(/^\//, '').replace(/\//g, '-') || 'index');
+  const inOrder = (sources) => Object.keys(NAMES).filter((s) => sources.includes(s)); // legend order, always
+  // One slot per source, so each colour forms its own column down the list.
   const marks = (sources) => {
-    const box = el('span', { className: 'marks', title: 'Data from ' + sources.map((s) => NAMES[s]).join(' and ') });
-    box.append(...sources.map((s) => el('span', { className: 'src ' + s })));
+    const label = 'Data from ' + inOrder(sources).map((s) => NAMES[s]).join(', ');
+    const box = el('span', { className: 'marks', title: label, role: 'img', ariaLabel: label });
+    box.append(...Object.keys(NAMES).map((s) => el('span', { className: 'src ' + (sources.includes(s) ? s : 'off') })));
     return box;
   };
 
@@ -549,7 +553,7 @@
     node.addEventListener('toggle', () => {
       if (!node.open || node.querySelector('.body')) return;
       const body = el('div', { className: 'body' });
-      const from = el('div', { className: 'from' }, ...ep.sources.map((s) => el('span', {}, el('span', { className: 'src ' + s }), NAMES[s])));
+      const from = el('div', { className: 'from' }, ...inOrder(ep.sources).map((s) => el('span', {}, el('span', { className: 'src ' + s }), NAMES[s])));
       body.append(from);
       if (ep.more) body.append(el('p', { innerHTML: ep.more }));
       if (ep.params.length) {
