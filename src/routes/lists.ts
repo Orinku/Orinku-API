@@ -53,17 +53,14 @@ lists.get('/multi-search', async (c) => {
   return c.json(await slimPage(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage: 30, color: true }));
 });
 
-// A-Z list: titles by their first character. The key is the English title, else romaji, else native, lower-cased.
-const TITLE_KEY = `lower(coalesce(nullif(payload->'title'->>'english', ''), nullif(payload->'title'->>'romaji', ''), nullif(payload->'title'->>'native', ''), ''))`;
-const titleKey = sql.unsafe(TITLE_KEY);
-
+// A-Z list: reads the stored az_bucket and title_key columns (see schema.ts) through the anime_az_idx index,
+// so Postgres reads one page of that index instead of sorting the whole bucket.
 // `other` holds every title that does not start with a letter A-Z: digits, symbols, other scripts.
 const OTHER = 'other';
 lists.get('/az-list/:letter', async (c) => {
   const letter = (c.req.param('letter') ?? '').toLowerCase();
   if (letter !== OTHER && !/^[a-z]$/.test(letter)) throw bad(`letter must be a single letter A-Z, or ${OTHER}`, 422);
-  const where = letter === OTHER ? sql`${titleKey} !~ '^[a-z]'` : sql`left(${titleKey}, 1) = ${letter}`;
-  const data = await slimPage(c, { where: [where], order: `${TITLE_KEY} COLLATE "C", anilist_id`, perPage: 20, tags: false, color: true });
+  const data = await slimPage(c, { where: [sql`az_bucket = ${letter}`], order: 'title_key, anilist_id', perPage: 20, tags: false, color: true });
   return c.json({ letter: letter === OTHER ? OTHER : letter.toUpperCase(), ...data });
 });
 

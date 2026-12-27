@@ -3,6 +3,9 @@ import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, time
 
 /** Tables owned by THIS service, in its own database. */
 
+/** Sort key for the A-Z list: the English title, else romaji, else native, lower-cased. */
+const TITLE_KEY = sql`lower(coalesce(nullif(payload->'title'->>'english', ''), nullif(payload->'title'->>'romaji', ''), nullif(payload->'title'->>'native', ''), ''))`;
+
 /** Our copy of the indexer's anilist_catalog, plus our own permanent id. Rows are never deleted. */
 export const anime = pgTable(
   'anime',
@@ -26,6 +29,9 @@ export const anime = pgTable(
     genres: text('genres').array().notNull().default(sql`'{}'::text[]`),
     tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     isAdult: boolean('is_adult').notNull().default(false),
+    // Both are computed by Postgres whenever payload changes. title_key is declared COLLATE "C" in the migration, so it sorts by plain character code.
+    titleKey: text('title_key').generatedAlwaysAs(TITLE_KEY),
+    azBucket: text('az_bucket').generatedAlwaysAs(sql`CASE WHEN ${TITLE_KEY} ~ '^[a-z]' THEN left(${TITLE_KEY}, 1) ELSE 'other' END`),
     nextAiringAt: timestamp('next_airing_at', { withTimezone: true }),
     sourceVersion: text('source_version').notNull(), // the indexer row's xmin
     hash: text('hash').notNull(), // md5 of the payload
@@ -41,7 +47,8 @@ export const anime = pgTable(
     index('anime_year_idx').on(t.seasonYear),
     index('anime_airing_idx').on(t.nextAiringAt),
     index('anime_genres_idx').using('gin', t.genres),
-    index('anime_tags_idx').using('gin', t.tags)
+    index('anime_tags_idx').using('gin', t.tags),
+    index('anime_az_idx').on(t.azBucket, t.titleKey, t.anilistId).where(sql`removed_at IS NULL`)
   ]
 );
 
