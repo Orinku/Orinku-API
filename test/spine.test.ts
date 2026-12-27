@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { pickLogos, pickTrailers } from '../src/art.js';
 import { mergeRecords, type AnilinkRecord } from '../src/merge.js';
 import { ordered, windowEnd } from '../src/shape.js';
 import { assignSlugs, makeSlug } from '../src/slug.js';
@@ -44,6 +45,20 @@ test('windowEnd ends the day and week in the requested zone', () => {
 test('slugs stay unique', () => {
   const first = makeSlug({ english: 'Same' }, 1);
   assert.notEqual(assignSlugs([{ id: 1, title: { english: 'Same' } }], new Set([first])).get(1), first);
+});
+
+
+
+test('logos: untagged can stand in for English only, other languages are never used', () => {
+  const logo = (url: string, language: string | null, score = 0) => ({ type: 'logo', url: `https://x/${url}`, language, score });
+  assert.deepEqual(pickLogos([logo('none', null, 99), logo('en', 'en', 1), logo('ja', 'jpn'), logo('ko', 'kor', 100)]), { english: 'https://x/en', japanese: 'https://x/ja' });
+  assert.deepEqual(pickLogos([logo('none', null), logo('ko', 'kor')]), { english: 'https://x/none', japanese: null });
+});
+
+test('trailers: the best three, else AniList\'s own', () => {
+  assert.equal(pickTrailers([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }], null).length, 3);
+  assert.equal(pickTrailers([], { site: 'youtube', id: 'abc' })[0]!.url, 'https://www.youtube.com/watch?v=abc');
+  assert.deepEqual(pickTrailers(null, null), []);
 });
 
 console.log(`\n${passed} tests passed`);

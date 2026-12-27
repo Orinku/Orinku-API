@@ -2,7 +2,9 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { Config } from './config.js';
+import { pickMedia } from './art.js';
 import { metaSql as sql } from './db/clients.js';
+import { ordered } from './shape.js';
 
 import type { Fragment } from 'postgres';
 
@@ -57,16 +59,51 @@ export async function page(where: Where, order: string, p: number, n: number, ad
 export const withIds = (r: Row): Json => ({ ...r.payload, orinkuId: r.orinkuId, slug: r.slug });
 
 /** {id} in a URL is an AniList id ("21") or a slug ("one-piece-1e6b7"). */
-export async function one(c: Context): Promise<Row & { anilistId: number }> {
+function idMatch(c: Context): Fragment {
   const key = c.req.param('id') ?? '';
   const numeric = /^\d+$/.test(key);
   if (numeric ? Number(key) > 2_147_483_647 : !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key) || key.length > 120) throw bad('Invalid id');
-  const match = numeric ? sql`anilist_id = ${Number(key)}` : sql`slug = ${key}`;
+  return numeric ? sql`anilist_id = ${Number(key)}` : sql`slug = ${key}`;
+}
+
+export async function one(c: Context): Promise<Row & { anilistId: number }> {
   const [row] = await sql<(Row & { anilistId: number })[]>`
     SELECT payload, orinku_id AS "orinkuId", slug, anilist_id AS "anilistId"
-    FROM anime WHERE ${clause([match], adultAllowed(c))}`;
+    FROM anime WHERE ${clause([idMatch(c)], adultAllowed(c))}`;
   if (!row) throw bad('Anime not found', 404);
   return row;
+}
+
+/** Only backgrounds and logos leave the database: a title can have far more posters and stills. */
+const headerArt = sql`jsonb_path_query_array(l.artworks, '$[*] ? (@.type == "background" || @.type == "logo")')`;
+
+/** Adds background, logos and trailers to each result of a schedule or collection, with one query. */
+export async function withMedia(results: Json[]): Promise<Json[]> {
+  if (results.length === 0) return results;
+  const rows = await sql<{ id: number; artworks: any; trailers: any; trailer: any }[]>`
+    SELECT a.orinku_id AS id, ${headerArt} AS artworks, l.trailers, a.payload->'trailer' AS trailer
+    FROM anime a LEFT JOIN anime_anilink l USING (orinku_id)
+    WHERE a.orinku_id = ANY(${sql.array(results.map((x) => x.orinkuId), 1007)}::int[])`;
+  const media = new Map(rows.map((r) => [r.id, pickMedia(r.artworks, r.trailers, r.trailer)]));
+  return results.map((x) => ({ ...x, ...(media.get(x.orinkuId) ?? pickMedia(null, null, null)) }));
+}
+
+/** The hover card: one query that reads only the fields it returns. */
+export async function tooltip(c: Context): Promise<Json> {
+  const [r] = await sql<Json[]>`
+    SELECT a.anilist_id AS id, a.orinku_id AS "orinkuId", a.slug,
+      a.payload->'title' AS title, a.payload->'coverImage' AS "coverImage", a.payload->'bannerImage' AS "bannerImage",
+      a.payload->'description' AS description, a.payload->'genres' AS genres, a.payload->'format' AS format,
+      a.payload->'status' AS status, a.payload->'episodes' AS episodes, a.payload->'seasonYear' AS "seasonYear",
+      a.payload->'averageScore' AS "averageScore", a.payload->'meanScore' AS "meanScore",
+      a.payload->'nextAiringEpisode' AS "nextAiringEpisode", a.payload->'trailer' AS trailer,
+      ${headerArt} AS artworks, l.trailers
+    FROM (SELECT * FROM anime WHERE ${clause([idMatch(c)], adultAllowed(c))}) a
+    LEFT JOIN anime_anilink l USING (orinku_id)`;
+  if (!r) throw bad('Anime not found', 404);
+  const { artworks, trailers, trailer, ...fields } = r;
+  const { background, trailers: best } = pickMedia(artworks, trailers, trailer);
+  return { ...ordered(fields), background, trailers: best };
 }
 
 /** Drops adult titles from stored relations / recommendations, and fills missing cover colours. */

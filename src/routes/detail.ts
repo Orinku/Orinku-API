@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
-import { adultAllowed, int, one, tidyLinks, withIds } from '../queries.js';
+import { adultAllowed, int, one, tidyLinks, tooltip, withIds } from '../queries.js';
 import { freshAiring, ordered, pick, RELATION_ROUTE, REC_ROUTE, strictEdges, strictInfo, strictRecs } from '../shape.js';
 
 export const detail = new Hono();
@@ -30,6 +30,9 @@ detail.get('/info/:id', async (c) => {
   // The indexer's record, plus AniLink's artwork and trailers. AniList's own `trailer` stays as it was.
   return c.json({ ...ordered(strictInfo(media, strict)), artworks: art?.artworks ?? [], trailers: art?.trailers ?? [] });
 });
+
+/** A small, fast record for a hover card. */
+detail.get('/info/:id/tooltip', async (c) => c.json(freshAiring(await tooltip(c))));
 
 /** page / per_page are checked before the title is looked up, as in the indexer. No per_page means "everything". */
 function paging(c: Context): { p: number; perPage: number | null } {

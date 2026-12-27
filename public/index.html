@@ -239,7 +239,7 @@
       </ul>
       <div id="groups"></div>
       <p class="soft" id="none" hidden>No endpoint matches. Try a shorter word, such as <code>search</code>.</p>
-      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/list /search /multi-search /filter /suggestions /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
+      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/list /search /multi-search /filter /suggestions /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
     </section>
 
     <section id="responses">
@@ -248,6 +248,12 @@
       <h3 id="obj-list">A title in a list</h3>
       <p class="soft">Returned in <code>results</code> by search, filters, collections and the schedule.</p>
       <div class="sample"><pre tabindex="0"><code data-sample="list"></code></pre></div>
+      <h3 id="obj-media">What schedule and collections add</h3>
+      <p class="soft">Added to each title by the schedule, trending, popular, recent, upcoming and spotlight routes. Up to 3 trailers, best first; AniList's own is used when AniLink has none. An English logo may be one with no language tag. A Japanese logo is only ever tagged Japanese, so it is often <code>null</code>.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="media"></code></pre></div>
+      <h3 id="obj-tooltip">Tooltip</h3>
+      <p class="soft">Returned by <code>/info/{id}/tooltip</code>. <code>nextAiringEpisode</code> is <code>null</code> when nothing is scheduled.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="tooltip"></code></pre></div>
       <h3 id="obj-info">Full details</h3>
       <p class="soft">Returned by <code>/info/{id}</code>.</p>
       <div class="sample"><pre tabindex="0"><code data-sample="info"></code></pre></div>
@@ -422,6 +428,7 @@
   ];
   const E = (path, what, sources, params = [], more = '') => ({ path, what, sources, params, more });
   const PAGED = 'Answers with <code>page</code>, <code>perPage</code>, <code>total</code>, <code>hasNextPage</code> and <code>results</code>.';
+  const MEDIA = ' Each result adds <code>background</code>, <code>logos</code> and <code>trailers</code>: see <a href="#obj-media">those fields</a>.';
 
   const GROUPS = [
     ['browse', 'Search and browse', [
@@ -436,15 +443,16 @@
       E('/popular', 'Most popular of all time', [I, O], [page, perPage(20), adult], PAGED),
       E('/recent', 'Airing now, newest start first', [I, O], [page, perPage(20), adult], PAGED),
       E('/upcoming', 'Not released yet, most popular first', [I, O], [page, perPage(20), adult], PAGED),
-      E('/spotlight', '10 trending titles with a banner', [I, O], [adult], 'Answers with <code>results</code> only, each with its <code>description</code>.')
+      E('/spotlight', '10 trending titles with a banner', [I, A, O], [adult], 'Answers with <code>results</code> only, each with its <code>description</code>.' + MEDIA)
     ]],
     ['schedule', 'Airing schedule', [
-      E('/schedule', 'Every upcoming episode, soonest first', [I, O], [page, perPage(20), adult], 'Each result adds <code>next_episode</code>, <code>airingAt</code> (Unix seconds) and <code>timeUntilAiring</code> (seconds).'),
-      E('/schedule/today', 'Episodes airing before midnight', [I, O], [tz, page, perPage(20), adult], 'The same result shape as <code>/schedule</code>.'),
-      E('/schedule/thisweek', 'Episodes airing before the week ends', [I, O], [tz, page, perPage(20), adult], 'A week runs Monday to Sunday.')
+      E('/schedule', 'Every upcoming episode, soonest first', [I, A, O], [page, perPage(20), adult], 'Each result adds <code>next_episode</code>, <code>airingAt</code> (Unix seconds) and <code>timeUntilAiring</code> (seconds).' + MEDIA),
+      E('/schedule/today', 'Episodes airing before midnight', [I, A, O], [tz, page, perPage(20), adult], 'The same result shape as <code>/schedule</code>.' + MEDIA),
+      E('/schedule/thisweek', 'Episodes airing before the week ends', [I, A, O], [tz, page, perPage(20), adult], 'A week runs Monday to Sunday.' + MEDIA)
     ]],
     ['title', 'One title', [
       E('/info/{id}', 'Full details, artwork and trailers', [I, A, O], [id, adult], 'Everything a title page needs, apart from the episode list: AniList details, plus <code>artworks</code> and <code>trailers</code> from AniLink. Up to 10 recommendations and Japanese voice actors. See <a href="#obj-info">full details</a>.'),
+      E('/info/{id}/tooltip', 'A small record for a hover card', [I, A, O], [id, adult], 'Read with a single database query. See <a href="#obj-tooltip">the response</a>.'),
       E('/anime/{id}/episodes', 'Episodes and mapping ids', [A, O], [id, adult], 'Also answers at <code>/episodes/{id}</code>. See <a href="#obj-episodes">the response</a>.'),
       E('/anime/{id}/characters', 'Characters and voice actors', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.', { value: '5' }), adult], 'Answers with <code>characters</code>, plus paging fields when <code>per_page</code> is set.'),
       E('/anime/{id}/relations', 'Sequels, prequels and side stories', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.'), adult], 'Answers with <code>id</code>, <code>title</code> and <code>relations</code>.'),
@@ -610,6 +618,28 @@
   "nextAiringEpisode": null,
   "startDate": { "year": 1998, "month": 4, "day": 3 },
   "endDate": { "year": 1999, "month": 4, "day": 24 }
+}`,
+    media: `{
+  "background": "https://…",
+  "logos": { "english": "https://…", "japanese": null },
+  "trailers": [{
+    "id": "…", "url": "https://www.youtube.com/watch?v=…", "site": "youtube",
+    "name": null, "type": null, "scope": "entry", "source": "anilist",
+    "language": null, "thumbnail": "https://…"
+  }]
+}`,
+    tooltip: `{
+  "id": 1, "orinkuId": 1, "slug": "cowboy-bebop-1a2b3",
+  "title": { "romaji": "Cowboy Bebop", "english": "Cowboy Bebop", "native": "カウボーイビバップ" },
+  "coverImage": { "large": "https://…", "extraLarge": "https://…", "color": "#f1785d" },
+  "bannerImage": "https://…",
+  "description": "…",
+  "genres": ["Action", "Sci-Fi"],
+  "format": "TV", "status": "FINISHED", "episodes": 26, "seasonYear": 1998,
+  "averageScore": 86, "meanScore": 86,
+  "nextAiringEpisode": null,     // { "episode", "airingAt", "timeUntilAiring" } while airing
+  "background": "https://…",
+  "trailers": [{ "id": "…", "url": "https://…", "site": "youtube", "thumbnail": "https://…" }]
 }`,
     info: `{
   // everything in a list title, and:

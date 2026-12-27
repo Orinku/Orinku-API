@@ -63,13 +63,16 @@ Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as A
 | `/schedule`, `/schedule/today`, `/schedule/thisweek` | Airing schedule |
 | `/genres`, `/tags` | Fixed lists |
 | `/info/{id}` | One title, with AniLink's `artworks` and `trailers` |
+| `/info/{id}/tooltip` | Small record for a hover card: cover and colour, banner, background, description, genres, next episode, status, format, score, up to 3 trailers |
 | `/anime/{id}/characters`, `/relations`, `/recommendations` | Parts of one title |
 | `/anime/{id}/episodes` (also `/episodes/{id}`) | Saved AniLink data: `mappings` and `episodes` |
 | `/health`, `/health/live` | Status |
 
+Schedule, trending, popular, recent, upcoming and spotlight results also carry `background`, `logos` (`english`, `japanese`) and up to 3 `trailers`.
+
 ## 🧩 Changing things
 
-* Spotlight and trending: `src/routes/lists.ts`. `src/art.ts` already picks the best logo, backdrop and poster from a title's artworks.
+* Spotlight and trending: `src/routes/lists.ts`. Which background, logos and trailers they get: `src/art.ts`.
 * A source database changed: `src/adapters/indexer.ts` or `src/adapters/anilink.ts`.
 * New tables: `src/db/schema.ts`, then `npm run db:generate`.
 

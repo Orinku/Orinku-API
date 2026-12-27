@@ -1,4 +1,4 @@
-/** Best poster / backdrop / logo out of a title's artworks. Not used by any route yet: for the spotlight customisation. Pure. */
+/** Best poster / backdrop / logo out of a title's artworks, and the extras that lists and tooltips carry. Pure. */
 export type Artwork = {
   url: string;
   thumbnail?: string | null;
@@ -77,4 +77,45 @@ export function backgroundGallery(artworks: Artwork[] | null | undefined, max = 
     .map((a) => a.url)
     .filter((url) => (seen.has(url) ? false : (seen.add(url), true)))
     .slice(0, max);
+}
+
+/** The best logo in one language, or null. */
+function logoIn(logos: Artwork[], languages: (string | null)[]): string | null {
+  return pickBest(logos.filter((a) => languages.includes(a.language || null)), (a) => [a.score ?? 0, a.width ?? 0]);
+}
+
+/**
+ * English and Japanese logos. TheTVDB tags "eng" / "jpn", TMDB "en" / "ja". An untagged logo may stand in
+ * for English, never for Japanese, and a logo tagged with any other language is never used.
+ */
+export function pickLogos(artworks: Artwork[] | null | undefined): { english: string | null; japanese: string | null } {
+  const logos = usable(artworks ?? []).filter((a) => a.type === 'logo');
+  return {
+    english: logoIn(logos, ['en', 'eng']) ?? logoIn(logos, [null, 'xx']),
+    japanese: logoIn(logos, ['ja', 'jpn'])
+  };
+}
+
+type Json = Record<string, any>;
+const MAX_TRAILERS = 3; // /info has them all
+const WATCH: Record<string, string> = { youtube: 'https://www.youtube.com/watch?v=', dailymotion: 'https://www.dailymotion.com/video/' };
+
+/** AniList's own trailer in the shape of AniLink's, for titles AniLink has no trailer for. */
+function fromAniList(trailer: Json | null | undefined): Json[] {
+  const site = String(trailer?.site ?? '').toLowerCase();
+  if (!trailer?.id || !Object.hasOwn(WATCH, site)) return [];
+  return [{
+    source: 'anilist', scope: 'entry', site, id: trailer.id, url: WATCH[site] + encodeURIComponent(trailer.id),
+    thumbnail: trailer.thumbnail ?? null, name: null, type: null, language: null
+  }];
+}
+
+/** Stored trailers are already sorted best first: this title's own, then its season's, then the series'. */
+export function pickTrailers(stored: Json[] | null | undefined, anilist: Json | null | undefined): Json[] {
+  return stored?.length ? stored.slice(0, MAX_TRAILERS) : fromAniList(anilist);
+}
+
+/** What schedule, collection and tooltip results add to a title. */
+export function pickMedia(artworks: Artwork[] | null | undefined, trailers: Json[] | null | undefined, anilistTrailer: Json | null | undefined) {
+  return { background: pickArtworks(artworks).backdrop, logos: pickLogos(artworks), trailers: pickTrailers(trailers, anilistTrailer) };
 }

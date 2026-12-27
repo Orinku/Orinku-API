@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
-import { adultAllowed, bad, int, orderBy, page, tidyLinks, withIds, type Row, type Where } from '../queries.js';
+import { adultAllowed, bad, int, orderBy, page, tidyLinks, withIds, withMedia, type Row, type Where } from '../queries.js';
 import { freshAiring, ordered, slim, windowEnd } from '../shape.js';
 
 export const lists = new Hono();
@@ -64,8 +64,10 @@ lists.get('/suggestions', async (c) => {
   });
 });
 
-const collection = (q: Omit<Query, 'perPage'>) => async (c: Context) =>
-  c.json(await slimPage(c, { ...q, perPage: 20, tags: false, color: true }));
+const collection = (q: Omit<Query, 'perPage'>) => async (c: Context) => {
+  const data = await slimPage(c, { ...q, perPage: 20, tags: false, color: true });
+  return c.json({ ...data, results: await withMedia(data.results) });
+};
 lists.get('/trending', collection({ sort: 'TRENDING_DESC' }));
 lists.get('/popular', collection({}));
 lists.get('/recent', collection({ status: 'RELEASING', sort: 'START_DATE_DESC' }));
@@ -74,7 +76,7 @@ lists.get('/upcoming', collection({ status: 'NOT_YET_RELEASED' }));
 // Spotlight is a banner carousel, so only titles with a banner. Customise it here later.
 lists.get('/spotlight', async (c) => {
   const data = await page([sql`coalesce(payload->>'bannerImage', '') <> ''`], orderBy('TRENDING_DESC'), 1, 10, adultAllowed(c));
-  return c.json({ results: data.results.map((x) => slim(x, { tags: false, description: true, color: true, strict })) });
+  return c.json({ results: await withMedia(data.results.map((x) => slim(x, { tags: false, description: true, color: true, strict }))) });
 });
 
 lists.get('/list', async (c) => {
@@ -109,14 +111,14 @@ async function schedule(c: Context, period?: 'today' | 'thisweek') {
   const now = Math.floor(Date.now() / 1000);
   return c.json({
     ...data,
-    results: data.results.map((x) => {
+    results: await withMedia(data.results.map((x) => {
       const airingAt = x.nextAiringEpisode?.airingAt ?? null;
       return {
         ...slim(x, { tags: false, description: true, color: true, strict }),
         ...(strict ? {} : { color: x.coverImage?.color ?? null, banner: x.bannerImage ?? null, synopsis: x.description ?? null }),
         next_episode: x.nextAiringEpisode?.episode ?? null, airingAt, timeUntilAiring: Math.max(0, (airingAt ?? now) - now)
       };
-    })
+    }))
   });
 }
 lists.get('/schedule', (c) => schedule(c));
