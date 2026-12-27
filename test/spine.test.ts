@@ -37,7 +37,7 @@ test('ordered restores the indexer key order', () => {
 
 test('windowEnd ends the day and week in the requested zone', () => {
   const now = new Date('2026-12-25T12:00:00Z'); // a Friday
-  assert.equal(windowEnd('today', 'Asia/Dhaka', now).toISOString(), '2026-12-25T18:00:00.000Z');
+  assert.equal(windowEnd('today', 'Asia/Tokyo', now).toISOString(), '2026-12-25T15:00:00.000Z');
   assert.equal(windowEnd('thisweek', 'UTC', now).toISOString(), '2026-12-28T00:00:00.000Z');
   assert.throws(() => windowEnd('today', 'Nope/Zone', now));
 });

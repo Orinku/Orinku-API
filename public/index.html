@@ -414,7 +414,7 @@
   const perPage = (n, max = 50) => P('per_page', 'Results per page. Default ' + n + ', at most ' + max + '.', { placeholder: String(n), value: '5' });
   const adult = P('isAdult', 'Include adult titles.', { check: true });
   const id = P('id', 'AniList id or slug.', { path: true, value: '1' });
-  const tz = P('timezone', 'IANA time zone that decides where the day ends. Default UTC.', { placeholder: 'Asia/Dhaka' });
+  const tz = P('timezone', 'IANA time zone that decides where the day ends. Default UTC.', { placeholder: 'Asia/Tokyo' });
   const SORTS = ['POPULARITY', 'SCORE', 'TRENDING', 'START_DATE', 'FAVOURITES', 'UPDATED_AT', 'ID'].flatMap((k) => [k + '_DESC', k + '_ASC']);
   const filters = (n, q) => [
     P('q', 'Words to find in titles and synonyms.', q ? { value: q } : {}),

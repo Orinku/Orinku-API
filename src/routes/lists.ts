@@ -103,7 +103,7 @@ async function schedule(c: Context, period?: 'today' | 'thisweek') {
     try {
       end = windowEnd(period, c.req.query('timezone') ?? 'UTC');
     } catch {
-      throw bad('Unknown timezone. Use an IANA name such as Asia/Dhaka.');
+      throw bad('Unknown timezone. Use an IANA name such as Asia/Tokyo.');
     }
     where.push(sql`next_airing_at < ${end.toISOString()}::timestamptz`);
   }
