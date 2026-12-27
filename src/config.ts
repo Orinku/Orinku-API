@@ -35,5 +35,11 @@ export const Config = {
   sync: {
     enabled: flag('SYNC_ENABLED', true),
     intervalMinutes: int('SYNC_INTERVAL_MINUTES', 30)
+  },
+  // Intro/outro times (Ani-Skip dump), checked once a day.
+  skipTimes: {
+    enabled: flag('SKIP_TIMES_ENABLED', true),
+    url: text('SKIP_TIMES_URL', 'https://raw.githubusercontent.com/az4if/Ani-Skip-DB-Dump/refs/heads/main/skip_times_public.csv'),
+    intervalHours: int('SKIP_TIMES_INTERVAL_HOURS', 24)
   }
 } as const;

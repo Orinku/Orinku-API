@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, doublePrecision, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /** Tables owned by THIS service, in its own database. */
 
@@ -77,6 +77,23 @@ export const animeAnilink = pgTable('anime_anilink', {
   sourceVersion: text('source_version').notNull(), // fingerprint of the AniLink records it was built from
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
+
+/** Intro (op) and outro (ed) times from the Ani-Skip dump, keyed by MAL id so they follow `anime.payload.idMal`. One row per episode and kind: the best submission. */
+export const skipTime = pgTable(
+  'skip_time',
+  {
+    malId: integer('mal_id').notNull(),
+    episode: numeric('episode', { precision: 7, scale: 2 }).notNull(), // 24.5 exists
+    kind: text('kind').notNull(), // 'op' | 'ed'
+    startTime: doublePrecision('start_time').notNull(), // seconds
+    endTime: doublePrecision('end_time').notNull(),
+    episodeLength: doublePrecision('episode_length'),
+    provider: text('provider').notNull(),
+    votes: integer('votes').notNull(),
+    submittedAt: date('submitted_at', { mode: 'string' })
+  },
+  (t) => [primaryKey({ columns: [t.malId, t.episode, t.kind] })]
+);
 
 /** Lease + last result for background jobs (works through connection poolers, unlike advisory locks). */
 export const syncState = pgTable('sync_state', {

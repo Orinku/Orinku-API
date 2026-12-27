@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
-import { adultAllowed, int, one, tidyLinks, tooltip, withIds } from '../queries.js';
+import { adultAllowed, bad, int, one, tidyLinks, tooltip, withIds } from '../queries.js';
 import { freshAiring, ordered, pick, RELATION_ROUTE, REC_ROUTE, strictEdges, strictInfo, strictRecs } from '../shape.js';
 
 export const detail = new Hono();
@@ -29,6 +29,24 @@ detail.get('/info/:id', async (c) => {
   for (const e of media.characters?.edges ?? []) e.voiceActors = (e.voiceActors ?? []).filter((v: Json) => v.languageV2 === 'Japanese');
   // The indexer's record, plus AniLink's artwork and trailers. AniList's own `trailer` stays as it was.
   return c.json({ ...ordered(strictInfo(media, strict)), artworks: art?.artworks ?? [], trailers: art?.trailers ?? [] });
+});
+
+/** Intro and outro times for one episode, from the Ani-Skip dump (see src/sync/skiptimes.ts). {id} is an AniList id or slug. */
+detail.get('/op-ed/:id/:episode', async (c) => {
+  const text = c.req.param('episode') ?? '';
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(text)) throw bad('episode must be a number such as 5 or 24.5', 422);
+  const media = await one(c); // 404 when the title is unknown or an adult title that is hidden
+  const malId: number | null = Number.isInteger(media.payload.idMal) ? media.payload.idMal : null;
+  const rows = malId === null ? [] : await sql<{ kind: 'op' | 'ed'; start: number; end: number }[]>`
+    SELECT kind, start_time AS start, end_time AS "end" FROM skip_time WHERE mal_id = ${malId} AND episode = ${text}`;
+  const op = rows.find((r) => r.kind === 'op');
+  const ed = rows.find((r) => r.kind === 'ed');
+  if (!op && !ed) throw bad('No skip times for this episode', 404);
+  return c.json({
+    id: media.anilistId, malId, episode: Number(text),
+    op: op ? { start: op.start, end: op.end } : null,
+    ed: ed ? { start: ed.start, end: ed.end } : null
+  });
 });
 
 /** A small, fast record for a hover card. */

@@ -240,7 +240,7 @@
       </ul>
       <div id="groups"></div>
       <p class="soft" id="none" hidden>No endpoint matches. Try a shorter word, such as <code>search</code>.</p>
-      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/search /multi-search /az-list/{letter} /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
+      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/search /multi-search /az-list/{letter} /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /op-ed/{id}/{episode} /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
     </section>
 
     <section id="responses">
@@ -415,6 +415,7 @@
   const adult = P('isAdult', 'Include adult titles.', { check: true });
   const id = P('id', 'AniList id or slug.', { path: true, value: '1' });
   const letter = P('letter', 'A to Z, or other for titles that start with anything else (digits, symbols, other scripts).', { path: true, value: 'a' });
+  const episode = P('episode', 'Episode number, such as 5 (or 24.5).', { path: true, value: '1' });
   const tz = P('timezone', 'IANA time zone that decides where the day ends. Default UTC.', { placeholder: 'Asia/Tokyo' });
   const SORTS = ['POPULARITY', 'SCORE', 'TRENDING', 'START_DATE', 'FAVOURITES', 'UPDATED_AT', 'ID'].flatMap((k) => [k + '_DESC', k + '_ASC']);
   const filters = (n, q) => [
@@ -453,6 +454,7 @@
     ['title', 'One title', [
       E('/info/{id}', 'Full details, artwork and trailers', [I, A, O], [id, adult], 'Everything a title page needs, apart from the episode list: AniList details, plus <code>artworks</code> and <code>trailers</code> from AniLink. Up to 10 recommendations and Japanese voice actors. See <a href="#obj-info">full details</a>.'),
       E('/info/{id}/tooltip', 'A small record for a hover card', [I, A, O], [id, adult], 'Read with a single database query. See <a href="#obj-tooltip">the response</a>.'),
+      E('/op-ed/{id}/{episode}', 'Intro and outro times for one episode', [O], [id, episode, adult], 'Answers with <code>id</code>, <code>malId</code>, <code>episode</code>, <code>op</code> and <code>ed</code>, each <code>{ start, end }</code> in seconds or <code>null</code>. <code>404</code> when nothing is known for that episode. The times come from the Ani-Skip dump, matched by MAL id and refreshed daily. When several people submitted times, the best voted one is used.'),
       E('/anime/{id}/episodes', 'Episodes and mapping ids', [A, O], [id, adult], 'Also answers at <code>/episodes/{id}</code>. See <a href="#obj-episodes">the response</a>.'),
       E('/anime/{id}/characters', 'Characters and voice actors', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.', { value: '5' }), adult], 'Answers with <code>characters</code>, plus paging fields when <code>per_page</code> is set.'),
       E('/anime/{id}/relations', 'Sequels, prequels and side stories', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.'), adult], 'Answers with <code>id</code>, <code>title</code> and <code>relations</code>.'),
