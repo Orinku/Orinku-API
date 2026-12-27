@@ -85,11 +85,13 @@ function logoIn(logos: Artwork[], languages: (string | null)[]): string | null {
 }
 
 /**
- * English and Japanese logos. TheTVDB tags "eng" / "jpn", TMDB "en" / "ja". An untagged logo may stand in
- * for English, never for Japanese, and a logo tagged with any other language is never used.
+ * English and Japanese logos. TheTVDB tags "eng" / "jpn", TMDB "en" / "ja". A title's only logo, if untagged,
+ * fills both. Otherwise an untagged one may stand in for English only. Other languages are never used.
  */
 export function pickLogos(artworks: Artwork[] | null | undefined): { english: string | null; japanese: string | null } {
   const logos = usable(artworks ?? []).filter((a) => a.type === 'logo');
+  const only = logos.length === 1 && [null, 'xx'].includes(logos[0]!.language || null) ? logos[0]!.url : null;
+  if (only) return { english: only, japanese: only };
   return {
     english: logoIn(logos, ['en', 'eng']) ?? logoIn(logos, [null, 'xx']),
     japanese: logoIn(logos, ['ja', 'jpn'])

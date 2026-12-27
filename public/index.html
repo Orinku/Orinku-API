@@ -249,7 +249,7 @@
       <p class="soft">Returned in <code>results</code> by search, filters, collections and the schedule.</p>
       <div class="sample"><pre tabindex="0"><code data-sample="list"></code></pre></div>
       <h3 id="obj-media">What schedule and collections add</h3>
-      <p class="soft">Added to each title by the schedule, trending, popular, recent, upcoming and spotlight routes. Up to 3 trailers, best first; AniList's own is used when AniLink has none. An English logo may be one with no language tag. A Japanese logo is only ever tagged Japanese, so it is often <code>null</code>.</p>
+      <p class="soft">Added to each title by the schedule, trending, popular, recent, upcoming and spotlight routes. Up to 3 trailers, best first; AniList's own is used when AniLink has none. When a title has just one logo and it has no language tag, it fills both <code>english</code> and <code>japanese</code>. With more than one, an untagged logo can only stand in for English.</p>
       <div class="sample"><pre tabindex="0"><code data-sample="media"></code></pre></div>
       <h3 id="obj-tooltip">Tooltip</h3>
       <p class="soft">Returned by <code>/info/{id}/tooltip</code>. <code>nextAiringEpisode</code> is <code>null</code> when nothing is scheduled.</p>

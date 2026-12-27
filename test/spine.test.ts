@@ -49,10 +49,12 @@ test('slugs stay unique', () => {
 
 
 
-test('logos: untagged can stand in for English only, other languages are never used', () => {
+test('logos: a lone untagged logo fills both, other languages are never used', () => {
   const logo = (url: string, language: string | null, score = 0) => ({ type: 'logo', url: `https://x/${url}`, language, score });
   assert.deepEqual(pickLogos([logo('none', null, 99), logo('en', 'en', 1), logo('ja', 'jpn'), logo('ko', 'kor', 100)]), { english: 'https://x/en', japanese: 'https://x/ja' });
   assert.deepEqual(pickLogos([logo('none', null), logo('ko', 'kor')]), { english: 'https://x/none', japanese: null });
+  assert.deepEqual(pickLogos([logo('none', null)]), { english: 'https://x/none', japanese: 'https://x/none' });
+  assert.deepEqual(pickLogos([logo('ko', 'kor')]), { english: null, japanese: null });
 });
 
 test('trailers: the best three, else AniList\'s own', () => {
