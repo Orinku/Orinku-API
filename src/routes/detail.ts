@@ -49,6 +49,28 @@ detail.get('/op-ed/:id/:episode', async (c) => {
   });
 });
 
+/**
+ * The highest episode aired so far, subbed and dubbed, from the AniSchedule feeds (see src/sync/episodecounts.ts).
+ * A count never exceeds AniList's total number of episodes when AniList has one. The table keeps the raw feed value and the
+ * cap is applied here, so it follows the catalog if AniList later fills in or corrects the total.
+ */
+detail.get('/count/:id', async (c) => {
+  const media = await one(c); // 404 when the title is unknown or an adult title that is hidden
+  const rows = await sql<{ kind: 'sub' | 'dub'; count: number; airedAt: string | null }[]>`
+    SELECT kind, aired AS count, to_char(aired_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "airedAt"
+    FROM episode_count WHERE anilist_id = ${media.anilistId}`;
+  const total: number | null = Number.isInteger(media.payload.episodes) && media.payload.episodes > 0 ? media.payload.episodes : null;
+  const of = (kind: 'sub' | 'dub') => {
+    const r = rows.find((x) => x.kind === kind);
+    if (!r) return null;
+    // airedAt belongs to the feed's highest episode, so it no longer describes a capped count.
+    return total !== null && r.count > total ? { count: total, airedAt: null } : { count: r.count, airedAt: r.airedAt };
+  };
+  const sub = of('sub'), dub = of('dub');
+  if (!sub && !dub) throw bad('No episode count for this title', 404);
+  return c.json({ id: media.anilistId, malId: Number.isInteger(media.payload.idMal) ? media.payload.idMal : null, sub, dub });
+});
+
 /** A small, fast record for a hover card. */
 detail.get('/info/:id/tooltip', async (c) => c.json(freshAiring(await tooltip(c))));
 

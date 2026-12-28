@@ -95,6 +95,19 @@ export const skipTime = pgTable(
   (t) => [primaryKey({ columns: [t.malId, t.episode, t.kind] })]
 );
 
+/** The highest episode number aired so far, per title and for subbed or dubbed. Only ever goes up, and rows are never deleted: the source feeds are rolling windows. */
+export const episodeCount = pgTable(
+  'episode_count',
+  {
+    anilistId: integer('anilist_id').notNull(),
+    kind: text('kind').notNull(), // 'sub' | 'dub'
+    aired: integer('aired').notNull(),
+    airedAt: timestamp('aired_at', { withTimezone: true }), // when that episode aired
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [primaryKey({ columns: [t.anilistId, t.kind] })]
+);
+
 /** Lease + last result for background jobs (works through connection poolers, unlike advisory locks). */
 export const syncState = pgTable('sync_state', {
   key: text('key').primaryKey(),

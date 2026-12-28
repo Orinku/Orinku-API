@@ -1,10 +1,12 @@
 import { Config } from '../config.js';
 import { runSync } from './sync.js';
+import { syncEpisodeCounts } from './episodecounts.js';
 import { syncSkipTimes } from './skiptimes.js';
 
 /** Runs the sync shortly after boot and then on an interval. Safe with several instances (lease). */
 export function startScheduler(): void {
   startCatalogSync();
+  startEpisodeCounts();
   startSkipTimes();
 }
 
@@ -42,4 +44,23 @@ function startSkipTimes(): void {
   };
   setTimeout(tick(true), 10_000);
   setInterval(tick(false), Config.skipTimes.intervalHours * 3_600_000);
+}
+
+/** Sub and dub episode counts: shortly after boot, then every EPISODE_COUNTS_INTERVAL_MINUTES. */
+function startEpisodeCounts(): void {
+  if (!Config.episodeCounts.enabled) {
+    console.log('[episode-counts] disabled (EPISODE_COUNTS_ENABLED=false)');
+    return;
+  }
+  const tick = async () => {
+    try {
+      const result = await syncEpisodeCounts();
+      const failed = [result.sub?.error && `sub: ${result.sub.error}`, result.dub?.error && `dub: ${result.dub.error}`].filter(Boolean);
+      if (failed.length) console.error('[episode-counts] failed:', failed.join('; '));
+    } catch (error) {
+      console.error('[episode-counts] failed:', (error as Error).message);
+    }
+  };
+  setTimeout(tick, 8_000);
+  setInterval(tick, Config.episodeCounts.intervalMinutes * 60_000);
 }

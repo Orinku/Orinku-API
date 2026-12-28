@@ -43,6 +43,13 @@
       "when": 1798413134503,
       "tag": "0005_skip_time",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798413951918,
+      "tag": "0006_episode_count",
+      "breakpoints": true
     }
   ]
 }

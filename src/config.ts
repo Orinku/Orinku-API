@@ -36,6 +36,13 @@ export const Config = {
     enabled: flag('SYNC_ENABLED', true),
     intervalMinutes: int('SYNC_INTERVAL_MINUTES', 30)
   },
+  // Sub and dub episode counts (AniSchedule feeds), checked every 30 minutes.
+  episodeCounts: {
+    enabled: flag('EPISODE_COUNTS_ENABLED', true),
+    intervalMinutes: int('EPISODE_COUNTS_INTERVAL_MINUTES', 30),
+    subUrl: text('EPISODE_COUNTS_SUB_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/sub-episode-feed-readable.json'),
+    dubUrl: text('EPISODE_COUNTS_DUB_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/dub-episode-feed-readable.json')
+  },
   // Intro/outro times (Ani-Skip dump), checked once a day.
   skipTimes: {
     enabled: flag('SKIP_TIMES_ENABLED', true),

@@ -50,6 +50,7 @@ The role also needs `CONNECT` on the database and `USAGE` on schema `public`. Ad
 
 * **Stage 1.** New titles get the next `orinku_id`. A changed title is updated in place, so its id and slug never change. A title that disappears from the indexer is hidden, not deleted, and returns with the same id.
 * **Stage 2.** Only titles in our table are linked, by AniList id, matched the way AniLink's `/mappings?anilist_id=` finds them (including titles only its offline catalog ties to that id). A title is rewritten only when one of its AniLink records changed. When several records share an AniList id (split seasons), ids fill each other's gaps, the list with the most real episodes is used, and artworks and trailers are combined.
+* **Episode counts.** Every 30 minutes (`EPISODE_COUNTS_INTERVAL_MINUTES`) the AniSchedule sub and dub feeds are read into the `episode_count` table, by AniList id. A feed is only downloaded when it changed (ETag). The feeds are rolling windows, so a count is kept when a title leaves them, and it is only replaced by a higher episode number.
 * **Intro/outro times.** Once a day (`SKIP_TIMES_INTERVAL_HOURS`) the Ani-Skip CSV is downloaded into the `skip_time` table, keyed by MAL id. It only downloads when the file changed (ETag). Per title and episode the best voted submission is kept; downvoted rows, `recap` and `mixed-*` rows are ignored. A file that is empty, in a new format or less than half the size is refused and the old data stays.
 * **Safety.** If a source suddenly looks empty, or more than 30% smaller, nothing is hidden or removed.
 
@@ -67,6 +68,7 @@ Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as A
 | `/info/{id}` | One title, with AniLink's `artworks` and `trailers` |
 | `/info/{id}/tooltip` | Small record for a hover card: cover and colour, banner, background, description, genres, next episode, status, format, score, up to 3 trailers |
 | `/op-ed/{id}/{episode}` | Intro (`op`) and outro (`ed`) start and end, in seconds. From the Ani-Skip dump, matched by MAL id. `404` when none is known |
+| `/count/{id}` | Highest episode aired so far for the sub and the dub (`count`, `airedAt`), never more than AniList's total episodes when it has one. From the AniSchedule feeds. `404` when none is known |
 | `/anime/{id}/characters`, `/relations`, `/recommendations` | Parts of one title |
 | `/anime/{id}/episodes` (also `/episodes/{id}`) | Saved AniLink data: `mappings` and `episodes` |
 | `/health`, `/health/live` | Status |

@@ -26,7 +26,7 @@ for (const [name, type] of Object.entries(assets)) {
 }
 
 const page = new TextDecoder().decode(read('index.html'));
-const index = { name: 'orinku-api', endpoints: ['/health', '/health/live', '/search', '/multi-search', '/az-list/:letter', '/trending', '/popular', '/recent', '/upcoming', '/spotlight', '/genres', '/tags', '/schedule', '/schedule/today', '/schedule/thisweek', '/info/:id', '/info/:id/tooltip', '/op-ed/:id/:episode', '/anime/:id/characters', '/anime/:id/relations', '/anime/:id/recommendations', '/anime/:id/episodes', '/episodes/:id'] };
+const index = { name: 'orinku-api', endpoints: ['/health', '/health/live', '/search', '/multi-search', '/az-list/:letter', '/trending', '/popular', '/recent', '/upcoming', '/spotlight', '/genres', '/tags', '/schedule', '/schedule/today', '/schedule/thisweek', '/info/:id', '/info/:id/tooltip', '/op-ed/:id/:episode', '/count/:id', '/anime/:id/characters', '/anime/:id/relations', '/anime/:id/recommendations', '/anime/:id/episodes', '/episodes/:id'] };
 
 /** Browsers get the landing page; other clients keep getting the JSON index. */
 site.get('/', (c) => {
