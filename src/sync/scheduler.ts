@@ -55,7 +55,7 @@ function startEpisodeCounts(): void {
   const tick = async () => {
     try {
       const result = await syncEpisodeCounts();
-      const failed = [result.sub?.error && `sub: ${result.sub.error}`, result.dub?.error && `dub: ${result.dub.error}`].filter(Boolean);
+      const failed = [result.sub?.error && `sub: ${result.sub.error}`, result.dub?.error && `dub: ${result.dub.error}`, result.adult?.error && `adult: ${result.adult.error}`].filter(Boolean);
       if (failed.length) console.error('[episode-counts] failed:', failed.join('; '));
     } catch (error) {
       console.error('[episode-counts] failed:', (error as Error).message);

@@ -41,6 +41,8 @@ export const Config = {
     enabled: flag('EPISODE_COUNTS_ENABLED', true),
     intervalMinutes: int('EPISODE_COUNTS_INTERVAL_MINUTES', 30),
     subUrl: text('EPISODE_COUNTS_SUB_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/sub-episode-feed-readable.json'),
+    // Subbed episodes of adult titles. Stored with the sub counts.
+    adultUrl: text('EPISODE_COUNTS_ADULT_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/hentai-episode-feed-readable.json'),
     dubUrl: text('EPISODE_COUNTS_DUB_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/dub-episode-feed-readable.json')
   },
   // Intro/outro times (Ani-Skip dump), checked once a day.

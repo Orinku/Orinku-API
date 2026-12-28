@@ -1,6 +1,6 @@
 /**
  * Sub and dub episode counts: the AniSchedule feeds -> our `episode_count` table.
- * Each feed lists recently aired episodes, one entry per episode, and drops old ones. We keep, per title,
+ * Each feed lists recently aired episodes, one entry per episode, and drops old ones. The adult feed is subbed episodes of adult titles, so it is stored as `sub`. We keep, per title,
  * the highest episode number ever seen, raise it when a feed shows a higher one, and never delete anything.
  */
 import { Config } from '../config.js';
@@ -9,7 +9,7 @@ import { acquireLease, releaseLease } from './lease.js';
 
 type Kind = 'sub' | 'dub';
 export type FeedResult = { skipped?: string; changed?: boolean; titles?: number; raised?: number; badEntries?: number; etag?: string; error?: string };
-export type CountResult = { skipped?: string; sub?: FeedResult; dub?: FeedResult; ms: number };
+export type CountResult = { skipped?: string; sub?: FeedResult; dub?: FeedResult; adult?: FeedResult; ms: number };
 type Top = { id: number; aired: number; airedAt: string | null };
 
 const KEY = 'episode-counts';
@@ -55,7 +55,7 @@ async function syncFeed(kind: Kind, url: string, previous: FeedResult | undefine
     if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`);
     const { tops, bad } = highestPerTitle(await res.text());
     const raised = await raise(kind, tops);
-    if (raised > 0) log(`[episode-counts] ${kind}: ${raised} of ${tops.length} titles added or raised`);
+    if (raised > 0) log(`[episode-counts] ${kind} (${url.split('/').pop()}): ${raised} of ${tops.length} titles added or raised`);
     return { changed: true, titles: tops.length, raised, badEntries: bad, etag: res.headers.get('etag') ?? undefined };
   } catch (error) {
     return { error: (error as Error).message };
@@ -73,6 +73,7 @@ export async function syncEpisodeCounts(log: (m: string) => void = console.log):
     // One feed failing must not stop the other.
     result.sub = await syncFeed('sub', Config.episodeCounts.subUrl, state?.result?.sub, log);
     result.dub = await syncFeed('dub', Config.episodeCounts.dubUrl, state?.result?.dub, log);
+    result.adult = await syncFeed('sub', Config.episodeCounts.adultUrl, state?.result?.adult, log);
     return result;
   } finally {
     result.ms = Date.now() - started;
