@@ -110,6 +110,16 @@ Responses over 1 KB are sent with **Brotli** when the client accepts it (`Accept
 * `COMPRESSION_MIN_BYTES` (default 1024) and `COMPRESSION_BROTLI_QUALITY` (default 4; 11 is smaller but far too slow for answers built per request).
 * Not touched: `HEAD`, already encoded bodies, `Cache-Control: no-transform`, images. Code: `src/compress.ts`.
 
+## ⚡ Cache (Upstash)
+
+Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to cache every data endpoint in Upstash Redis. The landing page, static files, `/health` and `/health/live` are never cached.
+
+* Entries live `CACHE_TTL_SECONDS` (default 600). `/schedule*` and partial records use `CACHE_SHORT_TTL_SECONDS` (default 60). Any value works; `0` means no expiry.
+* A new value applies to entries stored after the restart. To drop the old ones at once, change `CACHE_PREFIX`.
+* Only `200` answers are stored, gzipped. `timeUntilAiring` is recalculated on every hit.
+* The `X-Cache` header says `HIT` or `MISS`. A request costs one Upstash command, a miss two.
+* If Upstash is slow or down, requests are served from the database and the cache is skipped for 30 seconds. Code: `src/upstash.ts`.
+
 ## 🧩 Changing things
 
 * Spotlight and trending: `src/routes/lists.ts`. Which background, logos and trailers they get: `src/art.ts`.

@@ -15,6 +15,12 @@ function int(name: string, fallback: number): number {
   return n;
 }
 
+function seconds(name: string, fallback: number): number {
+  const n = int(name, fallback);
+  if (n < 0) throw new Error(`${name} must be 0 or more, got ${n}`);
+  return n;
+}
+
 function flag(name: string, fallback: boolean): boolean {
   const raw = process.env[name]?.trim().toLowerCase();
   if (!raw) return fallback;
@@ -31,6 +37,14 @@ export const Config = {
   migrateOnStart: flag('MIGRATE_ON_START', true),
   includeAdult: flag('INCLUDE_ADULT', false),
   compression: { enabled: flag('COMPRESSION', true), minBytes: int('COMPRESSION_MIN_BYTES', 1024), brotliQuality: int('COMPRESSION_BROTLI_QUALITY', 4) },
+  // Response cache in Upstash Redis. Off unless both the URL and the token are set.
+  upstash: {
+    url: text('UPSTASH_REDIS_REST_URL', ''),
+    token: text('UPSTASH_REDIS_REST_TOKEN', ''),
+    ttlSeconds: seconds('CACHE_TTL_SECONDS', 600),
+    shortTtlSeconds: seconds('CACHE_SHORT_TTL_SECONDS', 60), // /schedule* and partial records
+    prefix: text('CACHE_PREFIX', 'orinku')
+  },
   // Same switch and default as the indexer's API_COMPACT_RESPONSES.
   strictShape: flag('API_COMPACT_RESPONSES', true),
   sync: {
