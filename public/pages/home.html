@@ -1,0 +1,104 @@
+<section class="wrap hero">
+  <div>
+    <h1>{{art hero 480 150 Orinku API}}</h1>
+    <p class="lead">Anime lists, details and episodes as JSON.</p>
+    <p class="soft">Each title has a permanent Orinku id and combines the AniList indexer's record with AniLink's episodes, artwork and trailers. No key needed.</p>
+    <div class="cta">
+      <a class="btn go" href="/docs">Read the docs</a>
+      <a class="btn" href="/playground">Open the playground</a>
+      <a class="btn" href="/explore">Explore live data</a>
+    </div>
+    <div class="base"><code id="base"></code><button type="button" id="copy-base">Copy</button></div>
+  </div>
+
+  <div class="record" aria-label="Look up one title">
+    <form class="lookup" id="lookup">
+      <input id="q" type="search" aria-label="Title, AniList id or slug" placeholder="Title, AniList id or slug" value="1" autocomplete="off">
+      <button class="go" type="submit">Look up</button>
+    </form>
+    <div class="matches" id="matches"></div>
+    <div class="title-row">
+      <div class="poster"><img id="poster" alt="" hidden></div>
+      <div><h2 id="r-title">Loading</h2><p class="soft" id="r-sub" role="status"></p></div>
+    </div>
+    <div class="layer orinku"><b>Orinku adds</b><dl id="r-orinku"></dl></div>
+    <div class="layer indexer"><b>AniList indexer</b><dl id="r-indexer"></dl></div>
+    <div class="layer anilink"><b>AniLink</b><dl id="r-anilink"></dl></div>
+    <p class="record-note">Live from <span id="r-calls"></span></p>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <p class="eyebrow">Live from the API</p>
+    <h2>Trending right now</h2>
+    <p class="soft">Straight from <code>/trending</code>. Open one to see its record.</p>
+    <div class="rail" id="rail" aria-live="polite"></div>
+    <p><a href="/explore">Browse everything in Explore</a></p>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <p class="eyebrow">What you get</p>
+    <h2>One record per title, built from three sources</h2>
+    <div class="features">
+      <div class="feature"><h3><span class="src orinku"></span>Permanent ids</h3><p>Every title gets an Orinku id and slug that never change, even when a source drops the title and later brings it back.</p></div>
+      <div class="feature"><h3><span class="src indexer"></span>AniList details</h3><p>Lists, search, filters, characters, relations and recommendations, with the same paths and JSON as the AniList indexer.</p></div>
+      <div class="feature"><h3><span class="src anilink"></span>Episodes and artwork</h3><p>Mapping ids for other sites, episode lists, artwork and trailers from AniLink, merged when a title is split into seasons.</p></div>
+      <div class="feature"><h3><span class="src orinku"></span>Airing schedule</h3><p>Any day or range, sub, dub or both, cut in your time zone. A month either side of today.</p></div>
+      <div class="feature"><h3><span class="src orinku"></span>Intro and outro times</h3><p>Start and end seconds for openings and endings, from the Ani-Skip dump, best voted submission first.</p></div>
+      <div class="feature"><h3><span class="src orinku"></span>Quick by default</h3><p>Brotli and gzip responses, an optional Upstash cache, and an <code>X-Cache</code> header that tells you what happened.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <p class="eyebrow">How it fits together</p>
+    <h2>Read-only sources, one database of its own</h2>
+    <p class="soft">Orinku copies from its sources on a timer and answers every request from its own database, so a slow source never slows you down.</p>
+    <div class="flow">
+      <div class="sources">
+        <div style="--c:var(--sky)"><b>AniList indexer</b><small>Titles and details</small></div>
+        <div style="--c:var(--lilac)"><b>AniLink</b><small>Mappings, episodes, artwork</small></div>
+      </div>
+      <span class="arrow" aria-hidden="true">&rarr;</span>
+      <div style="--c:var(--fox)"><b>Orinku database</b><small>Permanent ids, schedule, counts, skip times</small></div>
+      <span class="arrow" aria-hidden="true">&rarr;</span>
+      <div style="--c:var(--ok)"><b>Your app</b><small>Plain <code>GET</code> requests, JSON back</small></div>
+    </div>
+    <div class="stats" id="stats" hidden>
+      <div class="stat"><b id="n-anime">0</b><span>titles</span></div>
+      <div class="stat" style="--c:var(--lilac)"><b id="n-linked">0</b><span>with AniLink data</span></div>
+      <div class="stat" style="--c:var(--ok)"><b id="n-sync">&ndash;</b><span>last sync</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <p class="eyebrow">Quick start</p>
+    <h2>Your first request</h2>
+    <p class="soft">Every endpoint is a <code>GET</code> that returns JSON.</p>
+    <div class="tabs" role="tablist" id="quick-tabs"></div>
+    <div class="sample"><pre tabindex="0"><code id="quick"></code></pre></div>
+    <div class="steps">
+      <a class="step" href="/docs"><h3>Docs</h3><p>Every endpoint, parameter and response object.</p></a>
+      <a class="step" href="/playground"><h3>Playground</h3><p>Build a request, send it, copy it as curl, JavaScript or Python.</p></a>
+      <a class="step" href="/explore"><h3>Explore</h3><p>Trending, the weekly schedule and an A to Z list, all live.</p></a>
+      <a class="step" href="/status"><h3>Status</h3><p>Database checks, last sync and response times.</p></a>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="band">
+    {{art logo 144 109}}
+    <div>
+      <h2>Start with one request</h2>
+      <p class="soft">No key, no sign-up. Point anything at the base URL.</p>
+      <div class="cta"><a class="btn go" href="/playground">Try it now</a><a class="btn" href="/docs">Read the docs</a></div>
+    </div>
+  </div>
+</div>

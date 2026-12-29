@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="/icon-512.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Orinku API home">{{art logo 34 26}}{{art title 96 34}}</a>
+    <nav class="menu" aria-label="Pages">{{nav}}</nav>
+    <a class="pill" href="/status" id="pill" role="status"><span class="dot"></span><span>Checking API</span></a>
+  </div>
+</header>
+
+<main id="main">
+{{body}}
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="who">{{art logo 44 33}}<span>Orinku API</span></div>
+    <nav aria-label="Footer">{{nav-footer}}</nav>
+  </div>
+</footer>
+
+<script type="module" src="/js/{{script}}.js"></script>
+</body>
+</html>

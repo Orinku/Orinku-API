@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="public/hero.w.png">
-    <img src="public/hero.b.png" alt="Orinku API" width="720">
+    <source media="(prefers-color-scheme: dark)" srcset="public/img/hero.w.webp">
+    <img src="public/img/hero.b.webp" alt="Orinku API" width="720">
   </picture>
 </p>
 
@@ -119,6 +119,15 @@ Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to cache every data 
 * Only `200` answers are stored, gzipped. `timeUntilAiring` is recalculated on every hit.
 * The `X-Cache` header says `HIT` or `MISS`. A request costs one Upstash command, a miss two.
 * If Upstash is slow or down, requests are served from the database and the cache is skipped for 30 seconds. Code: `src/upstash.ts`.
+
+## 🖥️ Landing site
+
+A browser opening the server gets five pages: **Home** (`/`), **Docs** (`/docs`), **Playground** (`/playground`), **Explore** (`/explore`: browse, weekly schedule, A to Z) and **Status** (`/status`). Other clients keep getting the JSON index at `/`.
+
+* Pages: `public/pages/*.html`, wrapped by `layout.html`. Styles: `public/css/site.css`. Scripts: `public/js/*.js`. The endpoint reference is one list, `public/js/data.js`, shared by Docs and Playground.
+* Artwork lives in `public/img` as WebP, a white and a black version of each (the black one shows in a light colour scheme). Favicons stay PNG because browsers need that.
+* URLs in the pages carry a `?v=` hash of the files, so they are cached for a year and refresh on their own after a change. Restart the server after editing `public/`.
+* Notes for these files are in [`docs/site-comments.md`](docs/site-comments.md).
 
 ## 🧩 Changing things
 

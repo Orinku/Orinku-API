@@ -1,0 +1,84 @@
+<div class="wrap docs">
+  <nav class="side" aria-label="Documentation">
+    <details id="contents" open>
+      <summary>Contents</summary>
+      <input id="find" type="search" placeholder="Find an endpoint" aria-label="Find an endpoint" autocomplete="off">
+      <div id="nav"></div>
+    </details>
+  </nav>
+
+  <div class="content">
+    <section id="start">
+      <p class="eyebrow">Documentation</p>
+      <h1>Orinku API</h1>
+      <p class="soft">Every endpoint is a <code>GET</code> request that returns JSON. Send your first one from a terminal or from code:</p>
+      <div class="sample"><pre tabindex="0"><code id="quick"></code></pre></div>
+      <dl class="facts">
+        <div id="ids"><dt>Ids</dt><dd><p>Where a path has <code>{id}</code>, use an AniList id such as <code>21</code>, or the slug from a response. <code>orinkuId</code> is for your own references and is not accepted in paths.</p></dd></div>
+        <div id="paging"><dt>Paging</dt><dd><p>Lists take <code>page</code> (from 1) and <code>per_page</code> (at most 50) and answer with <code>page</code>, <code>perPage</code>, <code>total</code>, <code>hasNextPage</code> and <code>results</code>.</p></dd></div>
+        <div id="adult"><dt>Adult titles</dt><dd><p>Hidden unless you send <code>isAdult=true</code>, and only when the server runs with <code>INCLUDE_ADULT=true</code>.</p></dd></div>
+        <div id="compact"><dt>Compact responses</dt><dd><p>With <code>API_COMPACT_RESPONSES=true</code>, the default, related titles, characters and cover images carry fewer fields. Set it to <code>false</code> on the server for everything.</p></dd></div>
+        <div id="caching"><dt>Caching and CORS</dt><dd><p>Successful answers may be cached for 60 seconds (health checks are never cached). Browsers on any origin can call the API unless the server limits <code>CORS_ORIGINS</code>.</p></dd></div>
+        <div id="partial"><dt>Partial details</dt><dd><p><code>/info</code>, characters and recommendations send an <code>X-Index-Status</code> header. <code>partial</code> means the indexer has not collected everything for that title yet.</p></dd></div>
+      </dl>
+    </section>
+
+    <section id="endpoints">
+      <h2>Endpoints</h2>
+      <p class="soft">Open one to see its parameters, then send it from the <a href="/playground">playground</a>. The squares show where its data comes from, one column per source; an empty square means none.</p>
+      <ul class="legend">
+        <li><span class="src orinku"></span>Orinku</li>
+        <li><span class="src indexer"></span>AniList indexer</li>
+        <li><span class="src anilink"></span>AniLink</li>
+      </ul>
+      <div id="groups"></div>
+      <p class="soft" id="none" hidden>No endpoint matches. Try a shorter word, such as <code>search</code>.</p>
+      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/search /multi-search /az-list/{letter} /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /schedule/{id} /info/{id} /info/{id}/tooltip /op-ed/{id}/{episode} /count/{id} /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
+    </section>
+
+    <section id="responses">
+      <h2>Response objects</h2>
+      <p>Shortened examples. A missing value is <code>null</code> or an empty list.</p>
+      <h3 id="obj-list">A title in a list</h3>
+      <p class="soft">Returned in <code>results</code> by search, filters, collections and the schedule.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="list"></code></pre></div>
+      <h3 id="obj-media">What schedule and collections add</h3>
+      <p class="soft">Added to each title by the schedule, trending, popular, recent, upcoming and spotlight routes. Up to 3 trailers, best first; AniList's own is used when AniLink has none. When a title has just one logo and it has no language tag, it fills both <code>english</code> and <code>japanese</code>. With more than one, an untagged logo can only stand in for English.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="media"></code></pre></div>
+      <h3 id="obj-tooltip">Tooltip</h3>
+      <p class="soft">Returned by <code>/info/{id}/tooltip</code>. <code>nextAiringEpisode</code> is <code>null</code> when nothing is scheduled.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="tooltip"></code></pre></div>
+      <h3 id="obj-info">Full details</h3>
+      <p class="soft">Returned by <code>/info/{id}</code>.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="info"></code></pre></div>
+      <h3 id="obj-episodes">Episodes and mapping ids</h3>
+      <p class="soft">Returned by <code>/anime/{id}/episodes</code>. A title AniLink does not have still answers, with <code>mappings: null</code> and empty lists.</p>
+      <div class="sample"><pre tabindex="0"><code data-sample="episodes"></code></pre></div>
+    </section>
+
+    <section id="errors">
+      <h2>Errors</h2>
+      <p>An error is a JSON object with one field, for example <code>{"detail": "Anime not found"}</code>.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Status</th><th>When</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr><td><code>400</code></td><td>Unknown <code>sort</code> or <code>timezone</code>, or a badly formed id.</td><td>The message lists the accepted values or names the problem.</td></tr>
+          <tr><td><code>404</code></td><td>No such title, or no such path. Hidden adult titles answer this too.</td><td>Check the id, or add <code>isAdult=true</code>.</td></tr>
+          <tr><td><code>422</code></td><td>A required parameter is missing, or a number is out of range.</td><td>Fix the parameter named in the message.</td></tr>
+          <tr><td><code>500</code></td><td>The server could not complete the request.</td><td>Check <a href="/status">status</a> and the server log.</td></tr>
+          <tr><td><code>503</code></td><td><code>/health</code> only: Orinku's own database is unreachable.</td><td>Check <code>META_DATABASE_URL</code>.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="data">
+      <h2>How the data gets here</h2>
+      <p>Orinku serves everything from its own database. A sync shortly after start, then every 30 minutes by default, keeps it current in two steps.</p>
+      <dl class="facts">
+        <div><dt>1. Copy the indexer</dt><dd><p>A new title gets the next Orinku id. A changed title is updated in place, keeping its id and slug. A title that disappears is hidden, not deleted, and returns with the same id.</p></dd></div>
+        <div><dt>2. Add AniLink</dt><dd><p>Titles are matched by AniList id. Mapping ids, episodes, artwork and trailers are saved. When AniLink splits one title into several entries, their artwork and trailers are combined and the fullest episode list is used.</p></dd></div>
+        <div><dt>Safety</dt><dd><p>If a source suddenly looks empty, or much smaller than before, nothing is hidden or removed.</p></dd></div>
+      </dl>
+    </section>
+  </div>
+</div>

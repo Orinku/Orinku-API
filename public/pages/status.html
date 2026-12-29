@@ -1,0 +1,21 @@
+<div class="wrap page-head">
+  <p class="eyebrow">Status</p>
+  <h1>Is everything working?</h1>
+  <p>Each of the three databases is checked separately, then a few real requests are timed from your browser.</p>
+</div>
+
+<div class="wrap" style="padding-bottom:4rem">
+  <h2>Databases</h2>
+  <div class="dbs">
+    <div class="db" style="--c:var(--fox)" id="db-meta"><span class="dot"></span><div>Orinku database<small>Checking</small></div></div>
+    <div class="db" style="--c:var(--sky)" id="db-indexer"><span class="dot"></span><div>AniList indexer<small>Checking</small></div></div>
+    <div class="db" style="--c:var(--lilac)" id="db-anilink"><span class="dot"></span><div>AniLink<small>Checking</small></div></div>
+  </div>
+  <p class="soft" id="sync"></p>
+
+  <h2 style="margin-top:2.5rem">Response times</h2>
+  <p class="soft">Measured from this browser. A second request for the same path is usually a cache hit.</p>
+  <ul class="probes" id="probes"></ul>
+
+  <p style="margin-top:2rem"><button type="button" id="recheck" class="go">Check again</button></p>
+</div>

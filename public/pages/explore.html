@@ -1,0 +1,65 @@
+<div class="wrap page-head">
+  <p class="eyebrow">Explore</p>
+  <h1>Live data, no code</h1>
+  <p>Everything on this page is drawn from the API as you look at it. Open any title for its card.</p>
+</div>
+
+<div class="wrap" style="padding-bottom:4rem">
+  <div class="tabs" role="tablist" id="main-tabs">
+    <button type="button" role="tab" data-tab="browse" aria-selected="true">Browse</button>
+    <button type="button" role="tab" data-tab="schedule" aria-selected="false">Schedule</button>
+    <button type="button" role="tab" data-tab="az" aria-selected="false">A to Z</button>
+  </div>
+
+  <section id="tab-browse" aria-label="Browse">
+    <div class="toolbar">
+      <div class="seg" id="lists" role="group" aria-label="List">
+        <button type="button" data-list="trending" aria-pressed="true">Trending</button>
+        <button type="button" data-list="popular" aria-pressed="false">Popular</button>
+        <button type="button" data-list="recent" aria-pressed="false">Airing now</button>
+        <button type="button" data-list="upcoming" aria-pressed="false">Upcoming</button>
+      </div>
+      <form class="seg" id="find"><input id="find-q" type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off"><button type="submit" class="go">Search</button></form>
+    </div>
+    <div class="grid" id="browse-grid"></div>
+    <p class="empty" id="browse-empty" hidden></p>
+    <div class="more"><button type="button" id="browse-more" hidden>Show more</button></div>
+  </section>
+
+  <section id="tab-schedule" aria-label="Schedule" hidden>
+    <div class="toolbar">
+      <div class="seg" id="types" role="group" aria-label="Sub or dub">
+        <button type="button" data-type="all" aria-pressed="true">All</button>
+        <button type="button" data-type="sub" aria-pressed="false">Sub</button>
+        <button type="button" data-type="dub" aria-pressed="false">Dub</button>
+      </div>
+      <label class="seg soft">Time zone <select id="tz" aria-label="Time zone"></select></label>
+    </div>
+    <div class="days" id="days" role="tablist" aria-label="Day"></div>
+    <ul class="airing" id="airing"></ul>
+    <p class="empty" id="sched-empty" hidden></p>
+  </section>
+
+  <section id="tab-az" aria-label="A to Z" hidden>
+    <div class="letters" id="letters" role="group" aria-label="First letter"></div>
+    <div class="grid" id="az-grid"></div>
+    <p class="empty" id="az-empty" hidden></p>
+    <div class="more"><button type="button" id="az-more" hidden>Show more</button></div>
+  </section>
+</div>
+
+<dialog id="detail" aria-label="Title card">
+  <button type="button" class="dlg-close" id="dlg-close" aria-label="Close">&times;</button>
+  <div class="dlg-banner" id="dlg-banner"></div>
+  <div class="dlg-body">
+    <div class="poster"><img id="dlg-poster" alt="" hidden></div>
+    <div>
+      <h2 id="dlg-title">Loading</h2>
+      <p class="soft" id="dlg-sub"></p>
+      <ul class="chips" id="dlg-chips"></ul>
+      <p id="dlg-desc"></p>
+      <p class="soft" id="dlg-next"></p>
+      <div class="dlg-actions" id="dlg-actions"></div>
+    </div>
+  </div>
+</dialog>

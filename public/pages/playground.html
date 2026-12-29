@@ -1,0 +1,45 @@
+<div class="wrap page-head">
+  <p class="eyebrow">Playground</p>
+  <h1>Send a real request</h1>
+  <p>Pick an endpoint, fill in its parameters and see the answer from this server. Copy the request as curl, JavaScript or Python when it looks right.</p>
+</div>
+
+<div class="wrap play">
+  <form class="panel" id="req">
+    <label>Endpoint<select id="ep"></select></label>
+    <p class="note" id="ep-what"></p>
+    <div class="fields" id="fields"></div>
+    <div class="addr"><span class="verb">GET</span><code id="url"></code></div>
+    <div class="actions">
+      <button class="go" type="submit" id="send">Send request</button>
+      <button type="button" id="share">Copy link</button>
+    </div>
+    <div>
+      <p class="note">Quick examples</p>
+      <div class="presets" id="presets"></div>
+    </div>
+  </form>
+
+  <section class="panel out" aria-label="Response">
+    <div class="head">
+      <p class="state" id="state" role="status">Send a request to see the response.</p>
+      <div class="tabs" role="tablist" id="out-tabs"></div>
+    </div>
+    <div id="pane-body"><pre tabindex="0"><code id="out"></code></pre></div>
+    <div id="pane-headers" hidden><dl id="heads"></dl></div>
+    <div id="pane-code" hidden>
+      <div class="tabs" role="tablist" id="code-tabs" style="padding:.8rem .9rem 0"></div>
+      <pre tabindex="0"><code id="snippet"></code></pre>
+    </div>
+    <div class="actions" style="padding:.7rem .9rem; border-top:1px solid var(--rule)">
+      <button type="button" id="copy-res" disabled>Copy response</button>
+      <button type="button" id="copy-code">Copy code</button>
+    </div>
+  </section>
+</div>
+
+<div class="wrap" style="padding-bottom:4rem">
+  <h2>Recent requests</h2>
+  <p class="soft" id="no-history">Requests you send are listed here, in this browser only.</p>
+  <ul class="history" id="history"></ul>
+</div>
