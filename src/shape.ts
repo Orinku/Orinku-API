@@ -85,18 +85,3 @@ export function strictInfo(m: Json, strict: boolean): Json {
   if (m.recommendations) m.recommendations.nodes = strictRecs(m.recommendations.nodes, REC_INFO, ['large'], true);
   return m;
 }
-
-/** End of today / of the Monday-to-Sunday week in an IANA time zone. Throws on an unknown zone. */
-export function windowEnd(period: 'today' | 'thisweek', timeZone: string, now = new Date()): Date {
-  const format = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
-  const wall = (date: Date) => {
-    const p = Object.fromEntries(format.formatToParts(date).map((x) => [x.type, Number(x.value)]));
-    return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
-  };
-  const local = new Date(wall(now));
-  const days = period === 'today' ? 1 : 7 - ((local.getUTCDay() + 6) % 7);
-  const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + days);
-  let guess = midnight;
-  for (let i = 0; i < 2; i++) guess = midnight - (wall(new Date(guess)) - guess);
-  return new Date(guess);
-}

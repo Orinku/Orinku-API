@@ -11,9 +11,10 @@
     "start": "node dist/index.js",
     "check": "tsx src/check.ts",
     "sync": "tsx src/sync/run.ts",
+    "sync:schedule": "tsx src/sync/run-schedule.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate.ts",
-    "test": "tsx test/spine.test.ts"
+    "test": "tsx test/spine.test.ts && tsx test/schedule.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",

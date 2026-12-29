@@ -5,6 +5,7 @@ import { Config } from './config.js';
 import { detail } from './routes/detail.js';
 import { health } from './routes/health.js';
 import { lists } from './routes/lists.js';
+import { scheduleRoutes } from './routes/schedule.js';
 import { site } from './routes/site.js';
 
 export const app = new Hono();
@@ -25,6 +26,7 @@ app.use('*', async (c, next) => {
   if (c.res.ok && !c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'public, max-age=60');
 });
 app.route('/', lists);
+app.route('/', scheduleRoutes);
 app.route('/', detail);
 
 app.notFound((c) => c.json({ detail: 'Not Found' }, 404));

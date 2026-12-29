@@ -1,12 +1,16 @@
 import { Config } from '../config.js';
 import { runSync } from './sync.js';
+import { syncDubInfo } from './dubinfo.js';
 import { syncEpisodeCounts } from './episodecounts.js';
+import { resolveSchedule, syncSchedule } from './schedule.js';
 import { syncSkipTimes } from './skiptimes.js';
 
 /** Runs the sync shortly after boot and then on an interval. Safe with several instances (lease). */
 export function startScheduler(): void {
   startCatalogSync();
   startEpisodeCounts();
+  startSchedule();
+  startDubInfo();
   startSkipTimes();
 }
 
@@ -57,10 +61,50 @@ function startEpisodeCounts(): void {
       const result = await syncEpisodeCounts();
       const failed = [result.sub?.error && `sub: ${result.sub.error}`, result.dub?.error && `dub: ${result.dub.error}`, result.adult?.error && `adult: ${result.adult.error}`].filter(Boolean);
       if (failed.length) console.error('[episode-counts] failed:', failed.join('; '));
+      // New history was just recorded: fold it into the schedule now instead of at the next schedule run.
+      if (Config.schedule.enabled && [result.sub, result.dub, result.adult].some((f) => f?.changed && f.recorded)) await resolveSchedule();
     } catch (error) {
       console.error('[episode-counts] failed:', (error as Error).message);
     }
   };
   setTimeout(tick, 8_000);
   setInterval(tick, Config.episodeCounts.intervalMinutes * 60_000);
+}
+
+/** The airing schedule: the sub and dub schedule feeds, AniList's next episodes, then one resolve. */
+function startSchedule(): void {
+  if (!Config.schedule.enabled) {
+    console.log('[schedule] disabled (SCHEDULE_ENABLED=false)');
+    return;
+  }
+  const tick = async () => {
+    try {
+      const result = await syncSchedule();
+      if (result.skipped) return;
+      const failed = [result.sub?.error && `sub: ${result.sub.error}`, result.dub?.error && `dub: ${result.dub.error}`].filter(Boolean);
+      if (failed.length) console.error('[schedule] failed:', failed.join('; '));
+    } catch (error) {
+      console.error('[schedule] failed:', (error as Error).message);
+    }
+  };
+  setTimeout(tick, 12_000); // after the first episode-counts run (8 s), so the history is already in
+  setInterval(tick, Config.schedule.intervalMinutes * 60_000);
+}
+
+/** MAL-Dubs dubInfo.json: shortly after boot, then on an interval. An unchanged file costs one tiny request. */
+function startDubInfo(): void {
+  if (!Config.dubInfo.enabled) {
+    console.log('[dub-info] disabled (DUB_INFO_ENABLED=false)');
+    return;
+  }
+  const tick = async () => {
+    try {
+      const result = await syncDubInfo();
+      if (result.error) console.error('[dub-info] failed:', result.error);
+    } catch (error) {
+      console.error('[dub-info] failed:', (error as Error).message);
+    }
+  };
+  setTimeout(tick, 6_000);
+  setInterval(tick, Config.dubInfo.intervalMinutes * 60_000);
 }

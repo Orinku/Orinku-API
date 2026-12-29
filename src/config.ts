@@ -45,6 +45,24 @@ export const Config = {
     adultUrl: text('EPISODE_COUNTS_ADULT_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/hentai-episode-feed-readable.json'),
     dubUrl: text('EPISODE_COUNTS_DUB_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/dub-episode-feed-readable.json')
   },
+  // The airing schedule: one row per title, sub or dub, and episode, worked out from several sources (see src/schedule/resolve.ts).
+  schedule: {
+    enabled: flag('SCHEDULE_ENABLED', true),
+    intervalMinutes: int('SCHEDULE_INTERVAL_MINUTES', 30),
+    // How long past rows are kept in the table. The routes show less than this (pastDays), so the window can be widened later without losing data.
+    retentionDays: int('SCHEDULE_RETENTION_DAYS', 180),
+    // What the routes serve: this many days back and ahead of today (in the caller's time zone).
+    pastDays: int('SCHEDULE_PAST_DAYS', 30),
+    futureDays: int('SCHEDULE_FUTURE_DAYS', 30),
+    subUrl: text('SCHEDULE_SUB_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/sub-schedule-readable.json'),
+    dubUrl: text('SCHEDULE_DUB_URL', 'https://raw.githubusercontent.com/RockinChaos/AniSchedule/refs/heads/master/readable/v2/dub-schedule-readable.json')
+  },
+  // MAL-Dubs: which titles have an English dub (AGPL-3.0 data, see the file's own _license). Matched by MAL id.
+  dubInfo: {
+    enabled: flag('DUB_INFO_ENABLED', true),
+    intervalMinutes: int('DUB_INFO_INTERVAL_MINUTES', 30),
+    url: text('DUB_INFO_URL', 'https://raw.githubusercontent.com/mal-dubs/mal-dubs/main/data/dubInfo.json')
+  },
   // Intro/outro times (Ani-Skip dump), checked once a day.
   skipTimes: {
     enabled: flag('SKIP_TIMES_ENABLED', true),

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { pickLogos, pickTrailers } from '../src/art.js';
 import { mergeRecords, type AnilinkRecord } from '../src/merge.js';
-import { ordered, windowEnd } from '../src/shape.js';
+import { ordered } from '../src/shape.js';
 import { assignSlugs, makeSlug } from '../src/slug.js';
 
 let passed = 0;
@@ -33,13 +33,6 @@ test("merge: AniLink's catalog fills missing ids and adds its poster once", () =
 
 test('ordered restores the indexer key order', () => {
   assert.deepEqual(Object.keys(ordered({ title: 1, orinkuId: 2, id: 3, zzz: 4 })), ['id', 'orinkuId', 'title', 'zzz']);
-});
-
-test('windowEnd ends the day and week in the requested zone', () => {
-  const now = new Date('2026-12-25T12:00:00Z'); // a Friday
-  assert.equal(windowEnd('today', 'Asia/Tokyo', now).toISOString(), '2026-12-25T15:00:00.000Z');
-  assert.equal(windowEnd('thisweek', 'UTC', now).toISOString(), '2026-12-28T00:00:00.000Z');
-  assert.throws(() => windowEnd('today', 'Nope/Zone', now));
 });
 
 test('slugs stay unique', () => {

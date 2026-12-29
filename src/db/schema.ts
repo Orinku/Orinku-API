@@ -108,6 +108,63 @@ export const episodeCount = pgTable(
   (t) => [primaryKey({ columns: [t.anilistId, t.kind] })]
 );
 
+/**
+ * What ONE source says about ONE episode (see src/schedule/resolve.ts). Sources: 'feed' (AniSchedule sub / dub schedule), 'anilist' (our catalog's next episode, sub only)
+ * and 'episode-feed' (the AniSchedule feeds of episodes that really aired). A claim is only ever updated, never overwritten by another source;
+ * `changed_at` is when WE first saw the current value, which is what lets the resolver tell which source moved last.
+ */
+export const scheduleClaim = pgTable(
+  'schedule_claim',
+  {
+    anilistId: integer('anilist_id').notNull(),
+    type: text('type').notNull(), // 'sub' | 'dub'
+    episode: integer('episode').notNull(),
+    source: text('source').notNull(), // 'feed' | 'anilist' | 'episode-feed'
+    airingAt: timestamp('airing_at', { withTimezone: true }), // null: a delayed episode whose new date is not known yet
+    knownAiringAt: timestamp('known_airing_at', { withTimezone: true }), // the last non-null airing_at
+    firstAiringAt: timestamp('first_airing_at', { withTimezone: true }), // the first non-null airing_at: the episode's original time
+    delayed: boolean('delayed').notNull().default(false),
+    timeKnown: boolean('time_known').notNull().default(true), // false: only the day is real (adult release dates)
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }) // the source stopped listing an episode that had not aired yet
+  },
+  (t) => [
+    primaryKey({ columns: [t.anilistId, t.type, t.episode, t.source] }),
+    index('schedule_claim_live_idx').on(t.source, t.type).where(sql`withdrawn_at IS NULL`),
+    index('schedule_claim_known_idx').on(t.knownAiringAt)
+  ]
+);
+
+/** The answer: one row per title, sub or dub, and episode, worked out from its claims. This is what the schedule routes read. */
+export const scheduleEntry = pgTable(
+  'schedule_entry',
+  {
+    anilistId: integer('anilist_id').notNull(),
+    type: text('type').notNull(), // 'sub' | 'dub'
+    episode: integer('episode').notNull(),
+    airingAt: timestamp('airing_at', { withTimezone: true }), // where it sits on the calendar; the last known time while date_known is false; null if never known
+    dateKnown: boolean('date_known').notNull(),
+    originalAt: timestamp('original_at', { withTimezone: true }), // the first time anybody gave for it
+    delayed: boolean('delayed').notNull().default(false),
+    confirmed: boolean('confirmed').notNull().default(false), // an episode feed says it really aired
+    timeKnown: boolean('time_known').notNull().default(true),
+    source: text('source').notNull(), // which claim decided airing_at
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    primaryKey({ columns: [t.anilistId, t.type, t.episode] }),
+    index('schedule_entry_airing_idx').on(t.airingAt)
+  ]
+);
+
+/** MAL-Dubs: `dubbed` titles have an English dub, `incomplete` ones only a partial dub. Keyed by MAL id like skip_time. */
+export const dubInfo = pgTable('dub_info', {
+  malId: integer('mal_id').primaryKey(),
+  kind: text('kind').notNull() // 'dubbed' | 'incomplete'
+});
+
 /** Lease + last result for background jobs (works through connection poolers, unlike advisory locks). */
 export const syncState = pgTable('sync_state', {
   key: text('key').primaryKey(),

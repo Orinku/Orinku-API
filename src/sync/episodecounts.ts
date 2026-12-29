@@ -2,13 +2,16 @@
  * Sub and dub episode counts: the AniSchedule feeds -> our `episode_count` table.
  * Each feed lists recently aired episodes, one entry per episode, and drops old ones. The adult feed is subbed episodes of adult titles, so it is stored as `sub`. We keep, per title,
  * the highest episode number ever seen, raise it when a feed shows a higher one, and never delete anything.
+ * The same download also feeds the schedule history: every episode in it that is inside the retention period is recorded as an `episode-feed` claim (src/sync/schedule.ts).
  */
 import { Config } from '../config.js';
 import { metaSql } from '../db/clients.js';
+import { parseAiredFeed } from '../schedule/feeds.js';
 import { acquireLease, releaseLease } from './lease.js';
+import { recordAired } from './schedule.js';
 
 type Kind = 'sub' | 'dub';
-export type FeedResult = { skipped?: string; changed?: boolean; titles?: number; raised?: number; badEntries?: number; etag?: string; error?: string };
+export type FeedResult = { skipped?: string; changed?: boolean; titles?: number; raised?: number; badEntries?: number; etag?: string; error?: string; scheduled?: boolean; scheduleError?: string; recorded?: number };
 export type CountResult = { skipped?: string; sub?: FeedResult; dub?: FeedResult; adult?: FeedResult; ms: number };
 type Top = { id: number; aired: number; airedAt: string | null };
 
@@ -48,15 +51,30 @@ async function raise(kind: Kind, tops: Top[]): Promise<number> {
   return raised;
 }
 
-async function syncFeed(kind: Kind, url: string, previous: FeedResult | undefined, log: (m: string) => void): Promise<FeedResult> {
+async function syncFeed(kind: Kind, url: string, previous: FeedResult | undefined, log: (m: string) => void, adult = false): Promise<FeedResult> {
   try {
-    const res = await fetch(url, { headers: previous?.etag ? { 'If-None-Match': previous.etag } : {}, signal: AbortSignal.timeout(60_000) });
+    const history = Config.schedule.enabled;
+    // A feed already counted by an older version was never recorded as history, so its ETag is only trusted once it has been.
+    const etag = previous?.etag && (!history || previous.scheduled) ? previous.etag : undefined;
+    const res = await fetch(url, { headers: etag ? { 'If-None-Match': etag } : {}, signal: AbortSignal.timeout(60_000) });
     if (res.status === 304) return { ...previous, changed: false, raised: 0, skipped: 'unchanged' };
     if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`);
-    const { tops, bad } = highestPerTitle(await res.text());
+    const text = await res.text();
+    const { tops, bad } = highestPerTitle(text);
     const raised = await raise(kind, tops);
     if (raised > 0) log(`[episode-counts] ${kind} (${url.split('/').pop()}): ${raised} of ${tops.length} titles added or raised`);
-    return { changed: true, titles: tops.length, raised, badEntries: bad, etag: res.headers.get('etag') ?? undefined };
+    const out: FeedResult = { changed: true, titles: tops.length, raised, badEntries: bad, etag: res.headers.get('etag') ?? undefined };
+    if (history) {
+      // A problem with the history must not undo the counts: it only means this feed is downloaded again next time.
+      try {
+        out.recorded = await recordAired(kind, parseAiredFeed(text, Config.schedule.retentionDays).claims, adult);
+        out.scheduled = true;
+      } catch (error) {
+        out.scheduleError = (error as Error).message;
+        log(`[episode-counts] ${kind} (${url.split('/').pop()}) history: ${out.scheduleError}`);
+      }
+    }
+    return out;
   } catch (error) {
     return { error: (error as Error).message };
   }
@@ -73,7 +91,7 @@ export async function syncEpisodeCounts(log: (m: string) => void = console.log):
     // One feed failing must not stop the other.
     result.sub = await syncFeed('sub', Config.episodeCounts.subUrl, state?.result?.sub, log);
     result.dub = await syncFeed('dub', Config.episodeCounts.dubUrl, state?.result?.dub, log);
-    result.adult = await syncFeed('sub', Config.episodeCounts.adultUrl, state?.result?.adult, log);
+    result.adult = await syncFeed('sub', Config.episodeCounts.adultUrl, state?.result?.adult, log, true);
     return result;
   } finally {
     result.ms = Date.now() - started;

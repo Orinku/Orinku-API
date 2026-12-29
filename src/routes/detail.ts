@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
 import { adultAllowed, bad, int, one, tidyLinks, tooltip, withIds } from '../queries.js';
+import { totalEpisodes } from '../schedule/resolve.js';
 import { freshAiring, ordered, pick, RELATION_ROUTE, REC_ROUTE, strictEdges, strictInfo, strictRecs } from '../shape.js';
 
 export const detail = new Hono();
@@ -50,21 +51,44 @@ detail.get('/op-ed/:id/:episode', async (c) => {
 });
 
 /**
- * The highest episode aired so far, subbed and dubbed, from the AniSchedule feeds (see src/sync/episodecounts.ts).
- * A count never exceeds AniList's total number of episodes when AniList has one. The table keeps the raw feed value and the
- * cap is applied here, so it follows the catalog if AniList later fills in or corrects the total.
+ * The highest episode aired so far, subbed and dubbed. Three sources, and the highest count wins (on a tie the earlier one in this list):
+ *   feed      the AniSchedule episode feeds (src/sync/episodecounts.ts): episodes that really aired
+ *   schedule  the airing schedule (src/sync/schedule.ts): an episode whose known time has passed
+ *   finished  a title AniList marks FINISHED has aired all of its episodes, so the total is the SUB count. Not used for dub: MAL-Dubs does
+ *             not say which episodes are dubbed.
+ * A count never exceeds AniList's total number of episodes when AniList has one. The tables keep the raw values and the cap is applied
+ * here, so it follows the catalog if AniList later fills in or corrects the total.
  */
 detail.get('/count/:id', async (c) => {
   const media = await one(c); // 404 when the title is unknown or an adult title that is hidden
-  const rows = await sql<{ kind: 'sub' | 'dub'; count: number; airedAt: string | null }[]>`
-    SELECT kind, aired AS count, to_char(aired_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "airedAt"
-    FROM episode_count WHERE anilist_id = ${media.anilistId}`;
+  const [feed, schedule] = await Promise.all([
+    sql<{ kind: 'sub' | 'dub'; count: number; airedAt: string | null }[]>`
+      SELECT kind, aired AS count, to_char(aired_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "airedAt"
+      FROM episode_count WHERE anilist_id = ${media.anilistId}`,
+    sql<{ kind: 'sub' | 'dub'; count: number; airedAt: string | null }[]>`
+      SELECT type AS kind, max(episode) AS count,
+        to_char((array_agg(airing_at ORDER BY episode DESC))[1] AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "airedAt"
+      FROM schedule_entry
+      WHERE anilist_id = ${media.anilistId} AND airing_at IS NOT NULL AND (confirmed OR (date_known AND airing_at <= now()))
+      GROUP BY type`
+  ]);
   const total: number | null = Number.isInteger(media.payload.episodes) && media.payload.episodes > 0 ? media.payload.episodes : null;
+  let finishedTotal = total;
+  if (media.payload.status === 'FINISHED' && finishedTotal === null) {
+    const [link] = await sql<{ n: number | null }[]>`
+      SELECT CASE WHEN jsonb_typeof(episodes) = 'array' THEN jsonb_array_length(episodes) END AS n FROM anime_anilink WHERE orinku_id = ${media.orinkuId}`;
+    finishedTotal = totalEpisodes(null, link?.n).total;
+  }
   const of = (kind: 'sub' | 'dub') => {
-    const r = rows.find((x) => x.kind === kind);
-    if (!r) return null;
-    // airedAt belongs to the feed's highest episode, so it no longer describes a capped count.
-    return total !== null && r.count > total ? { count: total, airedAt: null } : { count: r.count, airedAt: r.airedAt };
+    const candidates = [
+      ...feed.filter((r) => r.kind === kind).map((r) => ({ ...r, source: 'feed' as const })),
+      ...schedule.filter((r) => r.kind === kind).map((r) => ({ ...r, source: 'schedule' as const })),
+      ...(kind === 'sub' && media.payload.status === 'FINISHED' && finishedTotal !== null ? [{ kind, count: finishedTotal, airedAt: null, source: 'finished' as const }] : [])
+    ];
+    const best = candidates.reduce<(typeof candidates)[number] | null>((top, r) => (top === null || r.count > top.count ? r : top), null);
+    if (!best) return null;
+    // airedAt belongs to the source's highest episode, so it no longer describes a capped count.
+    return total !== null && best.count > total ? { count: total, airedAt: null, source: best.source } : { count: best.count, airedAt: best.airedAt, source: best.source };
   };
   const sub = of('sub'), dub = of('dub');
   if (!sub && !dub) throw bad('No episode count for this title', 404);

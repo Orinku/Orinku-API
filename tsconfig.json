@@ -10,5 +10,5 @@
     "outDir": "dist",
     "rootDir": "src"
   },
-  "files": ["src/index.ts", "src/migrate.ts", "src/check.ts", "src/sync/run.ts", "src/art.ts"]
+  "files": ["src/index.ts", "src/migrate.ts", "src/check.ts", "src/sync/run.ts", "src/sync/run-schedule.ts", "src/art.ts"]
 }

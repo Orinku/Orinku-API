@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
 import { adultAllowed, bad, int, orderBy, page, withIds, withMedia, type Row, type Where } from '../queries.js';
-import { slim, windowEnd } from '../shape.js';
+import { slim } from '../shape.js';
 
 export const lists = new Hono();
 const strict = Config.strictShape;
@@ -78,35 +78,6 @@ lists.get('/spotlight', async (c) => {
   const data = await page([sql`coalesce(payload->>'bannerImage', '') <> ''`], orderBy('TRENDING_DESC'), 1, 10, adultAllowed(c));
   return c.json({ results: await withMedia(data.results.map((x) => slim(x, { tags: false, description: true, color: true, strict }))) });
 });
-
-async function schedule(c: Context, period?: 'today' | 'thisweek') {
-  const where: Where = [sql`next_airing_at > now()`];
-  if (period) {
-    let end: Date;
-    try {
-      end = windowEnd(period, c.req.query('timezone') ?? 'UTC');
-    } catch {
-      throw bad('Unknown timezone. Use an IANA name such as Asia/Tokyo.');
-    }
-    where.push(sql`next_airing_at < ${end.toISOString()}::timestamptz`);
-  }
-  const data = await page(where, 'next_airing_at ASC, anilist_id', int(c, 'page', 1, 100000), int(c, 'per_page', 20, 50), adultAllowed(c));
-  const now = Math.floor(Date.now() / 1000);
-  return c.json({
-    ...data,
-    results: await withMedia(data.results.map((x) => {
-      const airingAt = x.nextAiringEpisode?.airingAt ?? null;
-      return {
-        ...slim(x, { tags: false, description: true, color: true, strict }),
-        ...(strict ? {} : { color: x.coverImage?.color ?? null, banner: x.bannerImage ?? null, synopsis: x.description ?? null }),
-        next_episode: x.nextAiringEpisode?.episode ?? null, airingAt, timeUntilAiring: Math.max(0, (airingAt ?? now) - now)
-      };
-    }))
-  });
-}
-lists.get('/schedule', (c) => schedule(c));
-lists.get('/schedule/today', (c) => schedule(c, 'today'));
-lists.get('/schedule/thisweek', (c) => schedule(c, 'thisweek'));
 
 // The fixed genre and tag lists, from the indexer's genres-tags.js.
 const source = readFileSync(new URL('../../data/genres-tags.js', import.meta.url), 'utf8');

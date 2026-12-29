@@ -240,7 +240,7 @@
       </ul>
       <div id="groups"></div>
       <p class="soft" id="none" hidden>No endpoint matches. Try a shorter word, such as <code>search</code>.</p>
-      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/search /multi-search /az-list/{letter} /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /info/{id} /info/{id}/tooltip /op-ed/{id}/{episode} /count/{id} /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
+      <noscript><p>The interactive reference needs JavaScript. The endpoints are <code>/search /multi-search /az-list/{letter} /trending /popular /recent /upcoming /spotlight /genres /tags /schedule /schedule/today /schedule/thisweek /schedule/{id} /info/{id} /info/{id}/tooltip /op-ed/{id}/{episode} /count/{id} /anime/{id}/characters /anime/{id}/relations /anime/{id}/recommendations /anime/{id}/episodes /episodes/{id} /health /health/live</code>.</p></noscript>
     </section>
 
     <section id="responses">
@@ -413,6 +413,7 @@
   const page = P('page', 'Page number, from 1.', { placeholder: '1' });
   const perPage = (n, max = 50) => P('per_page', 'Results per page. Default ' + n + ', at most ' + max + '.', { placeholder: String(n), value: '5' });
   const adult = P('isAdult', 'Include adult titles.', { check: true });
+  const typeP = P('type', 'sub, dub or all. Default all.', { options: ['all', 'sub', 'dub'] });
   const id = P('id', 'AniList id or slug.', { path: true, value: '1' });
   const letter = P('letter', 'A to Z, or other for titles that start with anything else (digits, symbols, other scripts).', { path: true, value: 'a' });
   const episode = P('episode', 'Episode number, such as 5 (or 24.5).', { path: true, value: '1' });
@@ -431,6 +432,7 @@
   ];
   const E = (path, what, sources, params = [], more = '') => ({ path, what, sources, params, more });
   const PAGED = 'Answers with <code>page</code>, <code>perPage</code>, <code>total</code>, <code>hasNextPage</code> and <code>results</code>.';
+  const SCHED = ' Each entry has <code>type</code>, <code>episode</code>, <code>episodeEnd</code> (a batch drop is one entry), <code>airingAt</code> (Unix seconds, <code>null</code> while a delayed episode has no date), <code>timeKnown</code>, <code>dateKnown</code>, <code>delayed</code>, <code>movedFrom</code>, <code>aired</code>, <code>isFinal</code> and <code>anime</code> with <code>totalEpisodes</code>.';
   const MEDIA = ' Each result adds <code>background</code>, <code>logos</code> and <code>trailers</code>: see <a href="#obj-media">those fields</a>.';
 
   const GROUPS = [
@@ -447,15 +449,21 @@
       E('/spotlight', '10 trending titles with a banner', [I, A, O], [adult], 'Answers with <code>results</code> only, each with its <code>description</code>.' + MEDIA)
     ]],
     ['schedule', 'Airing schedule', [
-      E('/schedule', 'Every upcoming episode, soonest first', [I, A, O], [page, perPage(20), adult], 'Each result adds <code>next_episode</code>, <code>airingAt</code> (Unix seconds) and <code>timeUntilAiring</code> (seconds).' + MEDIA),
-      E('/schedule/today', 'Episodes airing before midnight', [I, A, O], [tz, page, perPage(20), adult], 'The same result shape as <code>/schedule</code>.' + MEDIA),
-      E('/schedule/thisweek', 'Episodes airing before the week ends', [I, A, O], [tz, page, perPage(20), adult], 'A week runs Monday to Sunday.' + MEDIA)
+      E('/schedule', 'Any day or range, sub, dub or both', [O], [
+        P('date', 'One day, YYYY-MM-DD.', { placeholder: '2027-01-05' }),
+        P('from', 'First day of a range. Default today.', { placeholder: '2027-01-01' }),
+        P('to', 'Last day of a range, at most 31 days after from. Default 6 days after from.', { placeholder: '2027-01-07' }),
+        tz, typeP, adult
+      ], 'No paging. Answers with <code>timezone</code>, <code>today</code>, <code>range</code> (<code>requested</code>, <code>served</code>), <code>coverage</code> (<code>from</code>, <code>to</code>, <code>pastDays</code>, <code>futureDays</code>: how far the database reaches, so a client can draw that many days) and <code>days</code>. Each day has <code>date</code>, <code>isToday</code> and <code>entries</code>.' + SCHED),
+      E('/schedule/thisweek', 'Yesterday, today and the next 5 days', [O], [tz, typeP, adult], 'Seven days in one response, no paging. The same shape as <code>/schedule</code>.' + SCHED),
+      E('/schedule/today', 'Today only', [O], [tz, typeP, adult], 'One day, the same shape as <code>/schedule</code>.' + SCHED),
+      E('/schedule/{id}', 'Next episodes of one title', [O], [id, P('limit', 'Upcoming episodes per side. Default 5, at most 25.', { placeholder: '5' }), adult], '<code>404</code> for an adult title unless <code>isAdult=true</code>. Answers with <code>totalEpisodes</code> (<code>totalEpisodesSource</code>: <code>anilist</code> or <code>anilink</code>), <code>status</code>, <code>hasDub</code>, <code>dubPartial</code> and, for <code>sub</code> and <code>dub</code>, <code>next</code>, <code>upcoming</code> and <code>lastAired</code>. Times are Unix seconds; <code>airingAt</code> is <code>null</code> for a delayed episode with no new date.')
     ]],
     ['title', 'One title', [
       E('/info/{id}', 'Full details, artwork and trailers', [I, A, O], [id, adult], 'Everything a title page needs, apart from the episode list: AniList details, plus <code>artworks</code> and <code>trailers</code> from AniLink. Up to 10 recommendations and Japanese voice actors. See <a href="#obj-info">full details</a>.'),
       E('/info/{id}/tooltip', 'A small record for a hover card', [I, A, O], [id, adult], 'Read with a single database query. See <a href="#obj-tooltip">the response</a>.'),
       E('/op-ed/{id}/{episode}', 'Intro and outro times for one episode', [O], [id, episode, adult], 'Answers with <code>id</code>, <code>malId</code>, <code>episode</code>, <code>op</code> and <code>ed</code>, each <code>{ start, end }</code> in seconds or <code>null</code>. <code>404</code> when nothing is known for that episode. The times come from the Ani-Skip dump, matched by MAL id and refreshed daily. When several people submitted times, the best voted one is used.'),
-      E('/count/{id}', 'Episodes aired so far, subbed and dubbed', [O], [id, adult], 'Answers with <code>id</code>, <code>malId</code>, <code>sub</code> and <code>dub</code>, each <code>{ count, airedAt }</code> or <code>null</code>. <code>count</code> is the highest episode number aired, never more than AniList's total episodes when it has one. <code>airedAt</code> is when that episode aired, or <code>null</code> when the count was capped. <code>404</code> when neither is known. From the AniSchedule feeds (adult titles included, as subbed), checked every 30 minutes: a count only ever goes up and is kept after a title leaves the feeds.'),
+      E('/count/{id}', 'Episodes aired so far, subbed and dubbed', [O], [id, adult], 'Answers with <code>id</code>, <code>malId</code>, <code>sub</code> and <code>dub</code>, each <code>{ count, airedAt, source }</code> or <code>null</code>. <code>count</code> is the highest episode number aired, never more than AniList\'s total episodes when it has one. <code>source</code> is <code>feed</code>, <code>schedule</code> or <code>finished</code> (a finished title\'s total, sub only). <code>airedAt</code> is when that episode aired, or <code>null</code> when the count was capped. <code>404</code> when neither is known. From the AniSchedule feeds (adult titles included, as subbed), checked every 30 minutes: a count only ever goes up and is kept after a title leaves the feeds.'),
       E('/anime/{id}/episodes', 'Episodes and mapping ids', [A, O], [id, adult], 'Also answers at <code>/episodes/{id}</code>. See <a href="#obj-episodes">the response</a>.'),
       E('/anime/{id}/characters', 'Characters and voice actors', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.', { value: '5' }), adult], 'Answers with <code>characters</code>, plus paging fields when <code>per_page</code> is set.'),
       E('/anime/{id}/relations', 'Sequels, prequels and side stories', [I], [id, page, P('per_page', 'At most 50. Leave it out to get everything.'), adult], 'Answers with <code>id</code>, <code>title</code> and <code>relations</code>.'),
