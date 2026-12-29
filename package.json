@@ -4,7 +4,9 @@
   "private": true,
   "description": "Orinku API: copies the AniList indexer DB into its own DB with permanent Orinku ids, adds AniLink mappings, episodes, artworks and trailers, and serves JSON.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
@@ -14,7 +16,7 @@
     "sync:schedule": "tsx src/sync/run-schedule.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate.ts",
-    "test": "tsx test/spine.test.ts && tsx test/schedule.test.ts"
+    "test": "tsx test/spine.test.ts && tsx test/schedule.test.ts && tsx test/compress.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",

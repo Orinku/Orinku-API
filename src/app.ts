@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
+import { compression } from './compress.js';
 import { Config } from './config.js';
 import { detail } from './routes/detail.js';
 import { health } from './routes/health.js';
@@ -9,6 +10,9 @@ import { scheduleRoutes } from './routes/schedule.js';
 import { site } from './routes/site.js';
 
 export const app = new Hono();
+
+// First, so it sees the final headers of every response (and comes last on the way out).
+if (Config.compression.enabled) app.use('*', compression({ minBytes: Config.compression.minBytes, brotliQuality: Config.compression.brotliQuality }));
 
 app.use(
   '*',

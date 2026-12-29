@@ -30,6 +30,7 @@ export const Config = {
   corsOrigins: text('CORS_ORIGINS', '*').split(',').map((s) => s.trim()).filter(Boolean),
   migrateOnStart: flag('MIGRATE_ON_START', true),
   includeAdult: flag('INCLUDE_ADULT', false),
+  compression: { enabled: flag('COMPRESSION', true), minBytes: int('COMPRESSION_MIN_BYTES', 1024), brotliQuality: int('COMPRESSION_BROTLI_QUALITY', 4) },
   // Same switch and default as the indexer's API_COMPACT_RESPONSES.
   strictShape: flag('API_COMPACT_RESPONSES', true),
   sync: {

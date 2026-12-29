@@ -102,6 +102,14 @@ When a feed and AniList disagree about a coming episode, the source that moved m
 
 Trending, popular, recent, upcoming and spotlight results also carry `background`, `logos` (`english`, `japanese`) and up to 3 `trailers`.
 
+## 🗜️ Compression
+
+Responses over 1 KB are sent with **Brotli** when the client accepts it (`Accept-Encoding: br`), **gzip** otherwise, and as they are for clients that accept neither. Every compressible response carries `Vary: Accept-Encoding`, so caches and CDNs keep the variants apart. A month of schedule (about 340 KB of JSON) is about 15 KB with Brotli and 35 KB with gzip.
+
+* `COMPRESSION=false` turns it off, for example when a proxy in front already compresses (then it would only cost CPU twice).
+* `COMPRESSION_MIN_BYTES` (default 1024) and `COMPRESSION_BROTLI_QUALITY` (default 4; 11 is smaller but far too slow for answers built per request).
+* Not touched: `HEAD`, already encoded bodies, `Cache-Control: no-transform`, images. Code: `src/compress.ts`.
+
 ## 🧩 Changing things
 
 * Spotlight and trending: `src/routes/lists.ts`. Which background, logos and trailers they get: `src/art.ts`.
