@@ -57,7 +57,7 @@ The role also needs `CONNECT` on the database and `USAGE` on schema `public`. Ad
 
 ## 🔌 Endpoints
 
-Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as AniList-Indexer, plus `orinkuId` and `slug`. `{id}` is an AniList id or a slug.
+Same paths, parameters (`page`, `per_page`, `isAdult`, `timezone`) and JSON as AniList-Indexer, plus `orinkuId` and `slug`. `{id}` in a path is a **slug** or an **AniList id**, and nothing else: a MAL id is returned as `malId` but is not accepted, and `orinkuId` is Orinku's own permanent key for managing its data, not for URLs. Use the slug in links you show people.
 
 | Endpoint | Returns |
 |---|---|

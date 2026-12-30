@@ -42,7 +42,7 @@ async function show(key, mine = ++seq, first = false) {
     $('#r-title').textContent = name;
     $('#r-sub').textContent = a.title?.romaji && a.title.romaji !== name ? a.title.romaji : '';
     if (a.coverImage?.large) pic.src = a.coverImage.large;
-    fill($('#r-orinku'), [['orinkuId', a.orinkuId], ['slug', a.slug]]);
+    fill($('#r-orinku'), [['slug', a.slug], ['orinkuId (internal)', a.orinkuId]]);
     fill($('#r-indexer'), [['AniList id', a.id], ['Format', [human(a.format), a.seasonYear].filter(Boolean).join(', ') || null],
       ['Status', human(a.status)], ['Score', a.averageScore != null ? a.averageScore + ' of 100' : null]]);
     const ids = Object.entries(e.mappings || {}).filter(([k, v]) => k !== 'anilist' && (typeof v === 'number' || typeof v === 'string'));
@@ -53,7 +53,7 @@ async function show(key, mine = ++seq, first = false) {
     if (error.status === 404 && first) {
       const top = await getJson('/trending?per_page=1').then((t) => t.results[0], () => null);
       if (mine !== seq) return;
-      if (top) { $('#q').value = top.id; return show(String(top.id), mine); }
+      if (top) { const key = top.slug || String(top.id); $('#q').value = key; return show(key, mine); }
       return blank('No titles yet', 'The first sync has not finished. Check the status page.');
     }
     if (error.status === 404) blank('Not found', 'Orinku has no title with that id or slug. Try a title name.');
@@ -77,18 +77,18 @@ $('#lookup').addEventListener('submit', async (event) => {
     if (results.length > 1) {
       matches.append(...results.slice(0, 5).map((s) => {
         const b = el('button', { type: 'button', textContent: nameOf(s) });
-        b.addEventListener('click', () => show(String(s.id)));
+        b.addEventListener('click', () => show(s.slug || String(s.id)));
         return b;
       }));
     }
-    show(String(results[0].id), mine);
+    show(results[0].slug || String(results[0].id), mine);
   } catch {
     if (mine === seq) blank('No answer', 'The search failed. Check the status page, then try again.');
   }
 });
 show('1', ++seq, true);
 
-const open = (id) => { location.href = '/explore#title=' + id; };
+const open = (key) => { location.href = '/explore#title=' + encodeURIComponent(key); };
 getJson('/trending?per_page=10').then(({ results }) => {
   $('#rail').replaceChildren(...results.map((a) => poster(a, open)));
 }, () => { $('#rail').replaceChildren(el('p', { className: 'soft', textContent: 'The API did not answer. Check the status page.' })); });

@@ -7,7 +7,7 @@ const page = P('page', 'Page number, from 1.', { placeholder: '1' });
 const perPage = (n, max = 50) => P('per_page', 'Results per page. Default ' + n + ', at most ' + max + '.', { placeholder: String(n), value: '5' });
 const adult = P('isAdult', 'Include adult titles.', { check: true });
 const typeP = P('type', 'sub, dub or all. Default all.', { options: ['all', 'sub', 'dub'] });
-const id = P('id', 'AniList id or slug.', { path: true, value: '1' });
+const id = P('id', 'The title\'s slug, or its AniList id.', { path: true, value: '1' });
 const letter = P('letter', 'A to Z, or other for titles that start with anything else (digits, symbols, other scripts).', { path: true, value: 'a' });
 const episode = P('episode', 'Episode number, such as 5 (or 24.5).', { path: true, value: '1' });
 const tz = P('timezone', 'IANA time zone that decides where the day ends. Default UTC.', { placeholder: 'Asia/Tokyo' });
@@ -112,9 +112,9 @@ export function matchPath(raw) {
 
 export const SAMPLES = {
   list: `{
-  "id": 1,                        // AniList id
-  "orinkuId": 1,
-  "slug": "cowboy-bebop-1a2b3",
+  "id": 1,                        // AniList id, accepted in paths
+  "orinkuId": 1,                  // internal, not accepted in paths
+  "slug": "cowboy-bebop-1a2b3",   // accepted in paths, best for links
   "title": { "romaji": "Cowboy Bebop", "english": "Cowboy Bebop", "native": "カウボーイビバップ" },
   "bannerImage": "https://…",
   "coverImage": { "large": "https://…", "extraLarge": "https://…", "color": "#f1785d", "poster": "https://…" },

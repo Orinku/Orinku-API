@@ -3,7 +3,7 @@ import { GROUPS, NAMES, SAMPLES, inOrder, slugify, buildPath, defaults, snippets
 
 checkLive();
 
-$('#quick').innerHTML = hl('curl "' + origin + '/trending?per_page=5"\n\n// JavaScript\nconst res = await fetch("' + origin + '/anime/21/episodes");\nconst { orinkuId, episodes, mappings } = await res.json();').replace(/^curl/, '<span class="k">curl</span>');
+$('#quick').innerHTML = hl('curl "' + origin + '/trending?per_page=5"\n\n// JavaScript\nconst res = await fetch("' + origin + '/anime/21/episodes");\nconst { slug, episodes, mappings } = await res.json();').replace(/^curl/, '<span class="k">curl</span>');
 for (const code of $$('[data-sample]')) code.innerHTML = hl(SAMPLES[code.dataset.sample]);
 
 const marks = (sources) => {

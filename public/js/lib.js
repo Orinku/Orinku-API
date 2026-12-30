@@ -46,7 +46,7 @@ export function poster(a, onOpen) {
   if (color) art.style.background = color;
   const meta = [human(a.format), a.seasonYear, a.averageScore != null ? '\u2605 ' + (a.averageScore / 10).toFixed(1) : null].filter(Boolean).join(' \u00b7 ');
   const card = el('button', { type: 'button', className: 'card' }, art, el('strong', { textContent: nameOf(a) }), el('small', { textContent: meta }));
-  card.addEventListener('click', () => onOpen(a.id));
+  card.addEventListener('click', () => onOpen(a.slug || a.id));
   return card;
 }
 

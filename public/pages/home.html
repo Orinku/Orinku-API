@@ -2,7 +2,7 @@
   <div>
     <h1>{{art hero 480 150 Orinku API}}</h1>
     <p class="lead">Anime lists, details and episodes as JSON.</p>
-    <p class="soft">Each title has a permanent Orinku id and combines the AniList indexer's record with AniLink's episodes, artwork and trailers. No key needed.</p>
+    <p class="soft">Each title has a permanent slug and combines the AniList indexer's record with AniLink's episodes, artwork and trailers. No key needed.</p>
     <div class="cta">
       <a class="btn go" href="/docs">Read the docs</a>
       <a class="btn" href="/playground">Open the playground</a>
@@ -13,7 +13,7 @@
 
   <div class="record" aria-label="Look up one title">
     <form class="lookup" id="lookup">
-      <input id="q" type="search" aria-label="Title, AniList id or slug" placeholder="Title, AniList id or slug" value="1" autocomplete="off">
+      <input id="q" type="search" aria-label="Title, slug or AniList id" placeholder="Title, slug or AniList id" value="1" autocomplete="off">
       <button class="go" type="submit">Look up</button>
     </form>
     <div class="matches" id="matches"></div>
@@ -43,7 +43,7 @@
     <p class="eyebrow">What you get</p>
     <h2>One record per title, built from three sources</h2>
     <div class="features">
-      <div class="feature"><h3><span class="src orinku"></span>Permanent ids</h3><p>Every title gets an Orinku id and slug that never change, even when a source drops the title and later brings it back.</p></div>
+      <div class="feature"><h3><span class="src orinku"></span>Permanent ids</h3><p>Every title gets a slug and an internal Orinku id that never change, even when a source drops the title and later brings it back.</p></div>
       <div class="feature"><h3><span class="src indexer"></span>AniList details</h3><p>Lists, search, filters, characters, relations and recommendations, with the same paths and JSON as the AniList indexer.</p></div>
       <div class="feature"><h3><span class="src anilink"></span>Episodes and artwork</h3><p>Mapping ids for other sites, episode lists, artwork and trailers from AniLink, merged when a title is split into seasons.</p></div>
       <div class="feature"><h3><span class="src orinku"></span>Airing schedule</h3><p>Any day or range, sub, dub or both, cut in your time zone. A month either side of today.</p></div>

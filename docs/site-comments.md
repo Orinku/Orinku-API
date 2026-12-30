@@ -14,5 +14,5 @@ Notes for the files under `public/` and `src/routes/site.ts`. Each entry names t
 | `public/js/lib.js` | 27 | A blocked or full `localStorage` must never break a page, so reads and writes are wrapped. |
 | `public/js/playground.js` | 103 | The address bar keeps the request (`/playground#/search?query=naruto`), so a copied link repeats it. |
 | `public/js/playground.js` | 112 | A body that is not JSON (an error page, say) is shown as it is. |
-| `public/js/explore.js` | 186 | `#title=ID` opens a title card, on load and when the hash changes. The home page rail links here. |
+| `public/js/explore.js` | 188 | `#title=SLUG` opens a title card, on load and when the hash changes. A numeric AniList id also works and is rewritten to the slug once the card loads. The home page rail links here. |
 | `public/pages/layout.html` | head | `{{art name width height alt}}` becomes a `<picture>`: the white artwork by default, the black one in a light colour scheme. Built in `src/routes/site.ts`. |
