@@ -37,6 +37,18 @@ export function ordered(value: any, path = ''): any {
 
 export const pick = (d: Json, keys: string[]): Json => Object.fromEntries(keys.filter((k) => k in d).map((k) => [k, d[k]]));
 
+const IMAGES = ['coverImage', 'bannerImage', 'background', 'logos'];
+
+/** Keeps AniList's and AniLink's images side by side, where the first AniList image was. Other keys keep their order. */
+export function groupImages(x: Json): Json {
+  const entries = Object.entries(x);
+  const at = entries.findIndex(([k]) => k === 'coverImage' || k === 'bannerImage');
+  if (at < 0) return x;
+  const images = IMAGES.filter((k) => k in x).map((k): [string, any] => [k, x[k]]);
+  const rest = entries.slice(at).filter(([k]) => !IMAGES.includes(k));
+  return Object.fromEntries([...entries.slice(0, at), ...images, ...rest]);
+}
+
 export function freshAiring(x: Json, now = Math.floor(Date.now() / 1000)): Json {
   const a = x.nextAiringEpisode;
   if (a?.airingAt != null) x.nextAiringEpisode = { ...a, timeUntilAiring: Math.max(0, a.airingAt - now) };
@@ -54,7 +66,7 @@ export function slim(x: Json, opts: { tags?: boolean; description?: boolean; col
   if (opts.description) out.description = x.description ?? null;
   out.coverImage = pick(cover, opts.color || !opts.strict ? ['large', 'extraLarge', 'color'] : ['large', 'extraLarge']);
   out.studios = main;
-  return ordered(freshAiring(out));
+  return groupImages(ordered(freshAiring(out)));
 }
 
 function node(n: any, keys: string[], cover: string[]): any {

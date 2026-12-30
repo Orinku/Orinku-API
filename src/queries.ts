@@ -4,7 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { Config } from './config.js';
 import { pickMedia, pickPoster } from './art.js';
 import { metaSql as sql } from './db/clients.js';
-import { ordered } from './shape.js';
+import { ordered, groupImages } from './shape.js';
 
 import type { Fragment } from 'postgres';
 
@@ -83,7 +83,7 @@ const posterArt = sql`(
   FROM jsonb_path_query(l.artworks, '$[*] ? (@.type == "poster" && (@.source == "tmdb" || @.source == "tvdb"))') p)`;
 
 /** `coverImage` with AniLink's poster added after AniList's own keys. */
-const withPoster = (x: Json, poster: string | null): Json => ({ ...x, coverImage: { ...(x.coverImage ?? {}), poster } });
+const withPoster = (x: Json, poster: string | null): Json => groupImages({ ...x, coverImage: { ...(x.coverImage ?? {}), poster } });
 
 /** Best TMDB or TheTVDB poster per Orinku id, one query for any number of titles. */
 export async function postersFor(orinkuIds: number[]): Promise<Map<number, string | null>> {
@@ -111,7 +111,7 @@ export async function withMedia(results: Json[]): Promise<Json[]> {
   const media = new Map(rows.map((r) => [r.id, { ...pickMedia(r.artworks, r.trailers, r.trailer), poster: pickPoster(r.posters) }]));
   return results.map((x) => {
     const { poster, ...extra } = media.get(x.orinkuId) ?? { ...pickMedia(null, null, null), poster: null };
-    return { ...withPoster(x, poster), ...extra };
+    return groupImages({ ...withPoster(x, poster), ...extra });
   });
 }
 
@@ -130,7 +130,7 @@ export async function tooltip(c: Context): Promise<Json> {
   if (!r) throw bad('Anime not found', 404);
   const { artworks, trailers, trailer, posters, ...fields } = r;
   const { background, trailers: best } = pickMedia(artworks, trailers, trailer);
-  return { ...ordered({ ...fields, coverImage: { ...(fields.coverImage ?? {}), poster: pickPoster(posters) } }), background, trailers: best };
+  return groupImages({ ...ordered({ ...fields, coverImage: { ...(fields.coverImage ?? {}), poster: pickPoster(posters) } }), background, trailers: best });
 }
 
 /** Drops adult titles from stored relations / recommendations, fills missing cover colours, and adds each cover's AniLink poster. */

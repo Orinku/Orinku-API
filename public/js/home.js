@@ -104,3 +104,17 @@ getJson('/health', 25000, { cache: 'no-store' }).then((h) => {
   $('#n-sync').textContent = h.lastSync?.finishedAt ? ago(h.lastSync.finishedAt) || 'unknown' : 'not yet';
   $('#stats').hidden = false;
 }, () => {});
+
+// Trending slider arrows: scroll most of a screenful, disable at either end.
+const rail = document.querySelector('#rail');
+const prev = document.querySelector('#rail-prev');
+const next = document.querySelector('#rail-next');
+const sync = () => {
+  prev.disabled = rail.scrollLeft <= 1;
+  next.disabled = rail.scrollLeft >= rail.scrollWidth - rail.clientWidth - 1;
+};
+prev.addEventListener('click', () => rail.scrollBy({ left: -rail.clientWidth * 0.85 }));
+next.addEventListener('click', () => rail.scrollBy({ left: rail.clientWidth * 0.85 }));
+rail.addEventListener('scroll', sync, { passive: true });
+new ResizeObserver(sync).observe(rail);
+new MutationObserver(sync).observe(rail, { childList: true });

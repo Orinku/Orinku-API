@@ -3,8 +3,8 @@ import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
 import { adultAllowed, bad, int, one, tidyLinks, tooltip, withIds } from '../queries.js';
 import { totalEpisodes } from '../schedule/resolve.js';
-import { pickPoster } from '../art.js';
-import { freshAiring, ordered, pick, RELATION_ROUTE, REC_ROUTE, strictEdges, strictInfo, strictRecs } from '../shape.js';
+import { pickPoster, pickMedia } from '../art.js';
+import { freshAiring, ordered, pick, RELATION_ROUTE, REC_ROUTE, strictEdges, strictInfo, strictRecs, groupImages } from '../shape.js';
 
 export const detail = new Hono();
 const strict = Config.strictShape;
@@ -31,7 +31,8 @@ detail.get('/info/:id', async (c) => {
   delete media.recommendations?.pageInfo;
   for (const e of media.characters?.edges ?? []) e.voiceActors = (e.voiceActors ?? []).filter((v: Json) => v.languageV2 === 'Japanese');
   // The indexer's record, plus AniLink's artwork and trailers. AniList's own `trailer` stays as it was.
-  return c.json({ ...ordered(strictInfo(media, strict)), artworks: art?.artworks ?? [], trailers: art?.trailers ?? [] });
+  const { background, logos } = pickMedia(art?.artworks, null, null);
+  return c.json(groupImages({ ...ordered(strictInfo(media, strict)), background, logos, artworks: art?.artworks ?? [], trailers: art?.trailers ?? [] }));
 });
 
 /** Intro and outro times for one episode, from the Ani-Skip dump (see src/sync/skiptimes.ts). {id} is an AniList id or slug. */
