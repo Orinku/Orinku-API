@@ -359,3 +359,60 @@ input:focus-visible, select:focus-visible { outline-offset:0; }
 .feature, .step, .stat { border-radius:14px; }
 .feature:hover, .step:hover { transform:translateY(-3px); border-color:var(--mut); }
 @media (prefers-reduced-motion:reduce) { #rail { scroll-behavior:auto; } .feature:hover, .step:hover { transform:none; } }
+
+/* ===== Redesign: ink violet + fox orange, floating header, card surfaces (all pages) ===== */
+:root { --bg:#0c0a12; --fg:#f3f1fa; --mut:#a9a4bd; --rule:#262235; --edge:#3a3550; --well:#14111d; --chip:#1e1a2b; --on-fg:#0c0a12; --fox:#ff9540; --head:'Bricolage Grotesque', system-ui, sans-serif; --top:4.75rem; --r:18px; }
+@media (prefers-color-scheme:light) { :root { --bg:#f7f6fb; --fg:#17132a; --mut:#5d5873; --rule:#e5e2f0; --edge:#cbc6dd; --well:#fff; --chip:#eeebf7; --on-fg:#fff; --fox:#b84a05; } }
+body { background:radial-gradient(60rem 32rem at 85% -8rem, color-mix(in srgb, var(--fox) 16%, transparent), transparent 70%), radial-gradient(50rem 30rem at -5% 4rem, color-mix(in srgb, var(--lilac) 14%, transparent), transparent 70%), var(--bg); background-repeat:no-repeat; }
+h1, h2 { font-weight:800; letter-spacing:-.025em; }
+h1 { font-size:clamp(2.3rem,5.5vw,3.6rem); line-height:1.08; }
+h2 { font-size:clamp(1.7rem,3vw,2.3rem); }
+
+.top { background:transparent; border:0; }
+.top .wrap { margin:.6rem auto; max-width:min(74rem, calc(100% - 1.25rem)); border:1px solid var(--rule); border-radius:999px; background:color-mix(in srgb, var(--well) 82%, transparent); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 10px 30px -18px #000a; }
+.menu a { border-radius:999px; }
+.menu a[aria-current] { background:var(--fg); color:var(--on-fg); }
+
+button, .btn { border-radius:999px; }
+button.go, .btn.go { background:var(--fox); border-color:var(--fox); color:var(--on-fg); }
+button.go:hover:not(:disabled), .btn.go:hover { filter:brightness(1.1); }
+input, select, textarea { border-radius:12px; background:var(--well); }
+
+section.block { border:0; padding:3rem 0; }
+.page-head { padding-top:2.5rem; }
+.eyebrow, .page-head .eyebrow { display:inline-block; padding:.2rem .75rem; border-radius:999px; background:color-mix(in srgb, var(--fox) 14%, transparent); letter-spacing:.04em; }
+
+/* home */
+.hero { padding-top:2.5rem; }
+.record, .panel, .sample, .base { border-color:var(--rule); border-radius:var(--r); background:var(--well); }
+.record { box-shadow:0 30px 60px -35px color-mix(in srgb, var(--lilac) 55%, transparent); }
+.poster, .rail img { border-radius:12px; }
+.feature, .step, .flow > div { border-radius:var(--r); border-color:var(--rule); }
+.feature { padding:1.4rem; }
+.feature .src { width:.8rem; height:.8rem; border-radius:50%; }
+.stat { background:var(--well); padding:1rem 1.2rem; border-radius:var(--r); }
+.band { border:1px solid var(--rule); border-radius:28px; background:linear-gradient(120deg, color-mix(in srgb, var(--fox) 18%, var(--well)), color-mix(in srgb, var(--lilac) 16%, var(--well))); margin-bottom:3rem; }
+
+/* explore */
+#main-tabs, #lists { display:inline-flex; flex-wrap:wrap; gap:.25rem; padding:.3rem; border:1px solid var(--rule); border-radius:1.6rem; background:var(--well); }
+#main-tabs button, #lists button { border-color:transparent; }
+#main-tabs button[aria-selected="true"], #lists button[aria-pressed="true"] { background:var(--fg); color:var(--on-fg); }
+.card { border-radius:14px; }
+.card:hover:not(:disabled) { transform:translateY(-4px); }
+dialog { border-radius:24px; border-color:var(--edge); }
+
+/* docs */
+nav.side a { padding:.2rem .6rem; border-radius:8px; }
+nav.side a:hover { background:var(--chip); }
+details.ep, details.ep:last-of-type { border:1px solid var(--rule); border-radius:14px; background:var(--well); margin-bottom:.6rem; padding:0 1rem; }
+details.ep[open] { border-color:color-mix(in srgb, var(--fox) 55%, var(--rule)); }
+.verb { justify-self:start; padding:.1rem .45rem; border-radius:6px; background:color-mix(in srgb, var(--ok) 16%, transparent); color:var(--ok); }
+.body { padding-left:0; }
+
+/* playground + status */
+.play form { gap:1rem; padding:1.25rem; }
+.probes li { padding:.8rem 1rem; margin-bottom:.5rem; border:1px solid var(--rule); border-radius:14px; background:var(--well); }
+
+footer { border-top:1px solid var(--rule); margin-top:2rem; }
+@media (max-width:48rem) { .top .wrap { border-radius:22px; } .menu a { padding:.3rem .55rem; } html { scroll-padding-top:8rem; } }
+@media (prefers-reduced-motion:reduce) { .card:hover:not(:disabled) { transform:none; } }
