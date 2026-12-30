@@ -1,3 +1,4 @@
+import { openTitle, fromHash } from './title.js';
 import { $, $$, el, getJson, human, nameOf, plain, poster, checkLive } from './lib.js';
 
 checkLive();
@@ -142,52 +143,6 @@ function drawDays() {
   $('#sched-empty').hidden = entries.length > 0;
 }
 
-const dlg = $('#detail');
-let dseq = 0;
-$('#dlg-close').addEventListener('click', () => dlg.close());
-dlg.addEventListener('click', (event) => { if (event.target === dlg) dlg.close(); });
-dlg.addEventListener('close', () => { if (location.hash.startsWith('#title=')) history.replaceState(null, '', location.pathname); });
-
-async function openTitle(key) {
-  const mine = ++dseq;
-  history.replaceState(null, '', '#title=' + encodeURIComponent(key));
-  $('#dlg-title').textContent = 'Loading'; $('#dlg-sub').textContent = ''; $('#dlg-desc').textContent = ''; $('#dlg-next').textContent = '';
-  $('#dlg-chips').replaceChildren(); $('#dlg-actions').replaceChildren();
-  $('#dlg-banner').style.backgroundImage = ''; $('#dlg-banner').hidden = true;
-  $('#dlg-poster').hidden = true;
-  if (!dlg.open) dlg.showModal();
-  try {
-    const t = await getJson('/info/' + encodeURIComponent(key) + '/tooltip');
-    if (mine !== dseq) return;
-    const name = nameOf(t);
-    $('#dlg-title').textContent = name;
-    $('#dlg-sub').textContent = t.title?.romaji && t.title.romaji !== name ? t.title.romaji : '';
-    const banner = t.bannerImage || t.background;
-    if (banner) { $('#dlg-banner').style.backgroundImage = 'url("' + banner.replace(/"/g, '%22') + '")'; $('#dlg-banner').hidden = false; }
-    const pic = $('#dlg-poster');
-    if (t.coverImage?.large) { pic.onload = () => { pic.hidden = false; }; pic.src = t.coverImage.large; }
-    const chips = [human(t.format), t.seasonYear, human(t.status), t.episodes ? t.episodes + ' episodes' : null, t.averageScore != null ? '\u2605 ' + (t.averageScore / 10).toFixed(1) : null, ...(t.genres || []).slice(0, 4)].filter(Boolean);
-    $('#dlg-chips').replaceChildren(...chips.map((c) => el('li', { textContent: String(c) })));
-    const text = plain(t.description);
-    $('#dlg-desc').textContent = text.length > 420 ? text.slice(0, 420).replace(/\s+\S*$/, '') + '\u2026' : text;
-    const next = t.nextAiringEpisode;
-    if (next) $('#dlg-next').textContent = 'Episode ' + next.episode + ' airs ' + new Date(next.airingAt * 1000).toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '.';
-    const ref = encodeURIComponent(t.slug || key);
-    if (t.slug && t.slug !== key) history.replaceState(null, '', '#title=' + ref);
-    const trailer = t.trailers?.[0]?.url;
-    $('#dlg-actions').append(
-      ...(trailer ? [el('a', { className: 'btn go', href: trailer, target: '_blank', rel: 'noopener', textContent: 'Watch trailer' })] : []),
-      el('a', { className: 'btn', href: '/playground#/info/' + ref, textContent: 'Full JSON' }),
-      el('a', { className: 'btn', href: '/playground#/anime/' + ref + '/episodes', textContent: 'Episodes' }));
-  } catch (error) {
-    if (mine !== dseq) return;
-    $('#dlg-title').textContent = error.status === 404 ? 'Not found' : 'No answer';
-    $('#dlg-desc').textContent = error.status === 404 ? 'Orinku has no title with that id.' : 'The request failed. Check the status page and try again.';
-  }
-}
-
 tabs();
 browse.load();
-const fromHash = () => { const m = /^#title=([a-z0-9-]+)$/i.exec(location.hash); if (m) openTitle(m[1]); };
-addEventListener('hashchange', fromHash);
 fromHash();

@@ -1,3 +1,4 @@
+import { openTitle, fromHash } from './title.js';
 import { $, el, origin, hl, getJson, copy, human, nameOf, poster, ago, checkLive } from './lib.js';
 import { snippets } from './data.js';
 
@@ -88,7 +89,7 @@ $('#lookup').addEventListener('submit', async (event) => {
 });
 show('1', ++seq, true);
 
-const open = (key) => { location.href = '/explore#title=' + encodeURIComponent(key); };
+const open = openTitle;
 getJson('/trending?per_page=10').then(({ results }) => {
   $('#rail').replaceChildren(...results.map((a) => poster(a, open)));
   $('#rail').ariaBusy = 'false';
@@ -118,3 +119,4 @@ next.addEventListener('click', () => rail.scrollBy({ left: rail.clientWidth * 0.
 rail.addEventListener('scroll', sync, { passive: true });
 new ResizeObserver(sync).observe(rail);
 new MutationObserver(sync).observe(rail, { childList: true });
+fromHash();
