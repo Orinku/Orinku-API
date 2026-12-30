@@ -52,9 +52,20 @@ function freshCountdowns(body: string): string {
   ));
 }
 
+export const cacheStats = {
+  enabled: false, hits: 0, misses: 0, stored: 0, tooLarge: 0, errors: 0,
+  lastError: null as null | { command: string; reason: string; at: string }
+};
+/** Writes and reads back one test key. Null until the cache is set up. */
+export let pingCache: null | (() => Promise<{ status: 'ok' | 'error'; ms: number }>) = null;
+
+/** A safe label: the raw message can name hosts, so it only goes to the log. */
+const why = (m: string) =>
+  /abort|timeout/i.test(m) ? 'timeout' : /NOPERM|read.?only/i.test(m) ? 'read_only_token' : /WRONGPASS|unauthorized|401/i.test(m) ? 'bad_token' : /limit|quota/i.test(m) ? 'limit_reached' : /OOM|max.*size/i.test(m) ? 'storage_full' : 'error';
+
 export function upstashCache(options: UpstashOptions): MiddlewareHandler {
   const endpoint = options.url.replace(/\/+$/, '');
-  const timeoutMs = options.timeoutMs ?? 1000;
+  const timeoutMs = options.timeoutMs ?? 3000;
   let downUntil = 0;
 
   async function command(args: (string | number)[]): Promise<unknown> {
@@ -72,9 +83,19 @@ export function upstashCache(options: UpstashOptions): MiddlewareHandler {
     } catch (error) {
       if (Date.now() >= downUntil) console.error(`[upstash] ${args[0]} failed, skipping the cache for ${BACKOFF_MS / 1000}s: ${(error as Error).message}`);
       downUntil = Date.now() + BACKOFF_MS;
+      cacheStats.errors++;
+      cacheStats.lastError = { command: String(args[0]), reason: why((error as Error).message), at: new Date().toISOString() };
       return null;
     }
   }
+
+  cacheStats.enabled = true;
+  pingCache = async () => {
+    const started = Date.now();
+    const key = `${options.prefix}:ping`;
+    const ok = (await command(['SET', key, '1', 'EX', 60])) === 'OK' && (await command(['GET', key])) === '1';
+    return { status: ok ? 'ok' : 'error', ms: Date.now() - started };
+  };
 
   return async (c, next) => {
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
@@ -85,6 +106,7 @@ export function upstashCache(options: UpstashOptions): MiddlewareHandler {
       try {
         const entry = JSON.parse(stored) as Entry;
         const body = freshCountdowns((await unzip(Buffer.from(entry.b, 'base64'))).toString('utf8'));
+        cacheStats.hits++;
         return c.body(body, 200, { ...entry.h, 'X-Cache': 'HIT' });
       } catch (error) {
         console.error(`[upstash] unreadable entry, loading again: ${(error as Error).message}`);
@@ -101,13 +123,15 @@ export function upstashCache(options: UpstashOptions): MiddlewareHandler {
     }
     const ttl = ttlFor(c.req.path, c.res.headers.get('X-Index-Status'), options.ttlSeconds, options.shortTtlSeconds);
     const copy = c.res.clone();
-    c.res.headers.set('X-Cache', 'MISS');
+    cacheStats.misses++;
+    c.res.headers.set('X-Cache', Date.now() < downUntil ? 'BYPASS' : 'MISS');
 
     // Stored in the background, so a miss is not slowed down by the write.
     void (async () => {
       const b = (await zip(Buffer.from(await copy.arrayBuffer()))).toString('base64');
       const value = JSON.stringify({ h: headers, b } satisfies Entry);
-      if (value.length <= MAX_VALUE_CHARS) await command(ttl > 0 ? ['SET', key, value, 'EX', ttl] : ['SET', key, value]);
+      if (value.length > MAX_VALUE_CHARS) cacheStats.tooLarge++;
+      else if ((await command(ttl > 0 ? ['SET', key, value, 'EX', ttl] : ['SET', key, value])) === 'OK') cacheStats.stored++;
     })().catch((error: Error) => console.error(`[upstash] could not store: ${error.message}`));
   };
 }

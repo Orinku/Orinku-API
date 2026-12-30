@@ -1,3 +1,4 @@
+import { every } from './timers.js';
 import { Config } from '../config.js';
 import { runSync } from './sync.js';
 import { syncDubInfo } from './dubinfo.js';
@@ -28,7 +29,7 @@ function startCatalogSync(): void {
     }
   };
   setTimeout(tick, 3000);
-  setInterval(tick, Config.sync.intervalMinutes * 60_000);
+  every('catalog', tick, Config.sync.intervalMinutes * 60_000);
 }
 
 /** Intro/outro times: once at boot (skipped if checked recently), then every SKIP_TIMES_INTERVAL_HOURS. */
@@ -47,7 +48,7 @@ function startSkipTimes(): void {
     }
   };
   setTimeout(tick(true), 10_000);
-  setInterval(tick(false), Config.skipTimes.intervalHours * 3_600_000);
+  every('skipTimes', tick(false), Config.skipTimes.intervalHours * 3_600_000);
 }
 
 /** Sub and dub episode counts: shortly after boot, then every EPISODE_COUNTS_INTERVAL_MINUTES. */
@@ -68,7 +69,7 @@ function startEpisodeCounts(): void {
     }
   };
   setTimeout(tick, 8_000);
-  setInterval(tick, Config.episodeCounts.intervalMinutes * 60_000);
+  every('episodeCounts', tick, Config.episodeCounts.intervalMinutes * 60_000);
 }
 
 /** The airing schedule: the sub and dub schedule feeds, AniList's next episodes, then one resolve. */
@@ -88,7 +89,7 @@ function startSchedule(): void {
     }
   };
   setTimeout(tick, 12_000); // after the first episode-counts run (8 s), so the history is already in
-  setInterval(tick, Config.schedule.intervalMinutes * 60_000);
+  every('schedule', tick, Config.schedule.intervalMinutes * 60_000);
 }
 
 /** MAL-Dubs dubInfo.json: shortly after boot, then on an interval. An unchanged file costs one tiny request. */
@@ -106,5 +107,5 @@ function startDubInfo(): void {
     }
   };
   setTimeout(tick, 6_000);
-  setInterval(tick, Config.dubInfo.intervalMinutes * 60_000);
+  every('dubInfo', tick, Config.dubInfo.intervalMinutes * 60_000);
 }

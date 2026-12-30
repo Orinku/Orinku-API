@@ -31,10 +31,10 @@ app.use('*', async (c, next) => {
   if (c.res.ok && !c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'public, max-age=60');
 });
 // Everything below is cached; the landing page, static files and /health above are not.
-const { url, token, ttlSeconds, shortTtlSeconds, prefix } = Config.upstash;
+const { url, token, ttlSeconds, shortTtlSeconds, prefix, timeoutMs } = Config.upstash;
 if (url && token) {
   // The settings are part of the key, so changing one never serves answers built with the old value.
-  app.use('*', upstashCache({ url, token, ttlSeconds, shortTtlSeconds, prefix: `${prefix}:v3:${Number(Config.includeAdult)}${Number(Config.strictShape)}` }));
+  app.use('*', upstashCache({ url, token, ttlSeconds, shortTtlSeconds, timeoutMs, prefix: `${prefix}:v3:${Number(Config.includeAdult)}${Number(Config.strictShape)}` }));
 }
 app.route('/', lists);
 app.route('/', scheduleRoutes);

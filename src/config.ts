@@ -43,7 +43,8 @@ export const Config = {
     token: text('UPSTASH_REDIS_REST_TOKEN', ''),
     ttlSeconds: seconds('CACHE_TTL_SECONDS', 600),
     shortTtlSeconds: seconds('CACHE_SHORT_TTL_SECONDS', 60), // /schedule* and partial records
-    prefix: text('CACHE_PREFIX', 'orinku')
+    prefix: text('CACHE_PREFIX', 'orinku'),
+    timeoutMs: int('UPSTASH_TIMEOUT_MS', 3000)
   },
   // Same switch and default as the indexer's API_COMPACT_RESPONSES.
   strictShape: flag('API_COMPACT_RESPONSES', true),

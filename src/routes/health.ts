@@ -1,7 +1,28 @@
 import { Hono } from 'hono';
 import * as anilink from '../adapters/anilink.js';
 import * as indexer from '../adapters/indexer.js';
+import { memo } from '../cache.js';
 import { metaSql } from '../db/clients.js';
+import { timers } from '../sync/timers.js';
+import { cacheStats, pingCache } from '../upstash.js';
+
+// Kept briefly, so status pages don't add database load or Upstash requests on every visit.
+const extras = memo<any>(4);
+
+async function database() {
+  const [info] = await metaSql`SELECT pg_database_size(current_database())::bigint::text AS bytes,
+    current_setting('server_version') AS version,
+    (SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database()) AS connections`;
+  const tables = await metaSql`SELECT relname AS name, n_live_tup::int AS "approxRows", pg_total_relation_size(relid)::bigint::text AS bytes
+    FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC`;
+  const [titles] = await metaSql`SELECT count(*) FILTER (WHERE removed_at IS NULL)::int AS active,
+    count(*) FILTER (WHERE removed_at IS NOT NULL)::int AS removed,
+    count(*) FILTER (WHERE is_adult AND removed_at IS NULL)::int AS adult FROM anime`;
+  return {
+    version: info!.version, sizeBytes: Number(info!.bytes), connections: info!.connections, titles,
+    tables: tables.map((t) => ({ name: t.name, approxRows: t.approxRows, sizeBytes: Number(t.bytes) }))
+  };
+}
 
 export const health = new Hono();
 
@@ -82,6 +103,15 @@ health.get('/', async (c) => {
     }
   }
 
+  let databaseInfo: unknown = null;
+  let jobs: unknown = null;
+  if (metaCheck.status === 'ok') {
+    databaseInfo = await extras('db', 30_000, async () => ({ value: await database() })).catch(() => null);
+    jobs = await metaSql`SELECT key, last_started_at AS "lastStartedAt", last_finished_at AS "lastFinishedAt",
+      coalesce(locked_until > now(), false) AS running FROM sync_state ORDER BY key`.catch(() => null);
+  }
+  const ping = pingCache ? await extras('ping', 60_000, async () => ({ value: await pingCache!() })) : null;
+
   const status =
     metaCheck.status !== 'ok' ? 'down' : indexerCheck.status === 'ok' && anilinkCheck.status === 'ok' ? 'ok' : 'degraded';
   c.header('Cache-Control', 'no-store');
@@ -93,7 +123,17 @@ health.get('/', async (c) => {
       anilink: anilinkCheck.status,
       checks: { meta: metaCheck, indexer: indexerCheck, anilink: anilinkCheck },
       counts,
-      lastSync
+      lastSync,
+      nextRuns: timers,
+      jobs,
+      database: databaseInfo,
+      cache: { ...cacheStats, ping },
+      server: {
+        uptimeSeconds: Math.round(process.uptime()),
+        memoryMb: Math.round(process.memoryUsage().rss / 1048576),
+        node: process.version,
+        time: new Date().toISOString()
+      }
     },
     status === 'down' ? 503 : 200
   );
