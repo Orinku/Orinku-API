@@ -10,7 +10,7 @@ import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
 import { toDate } from '../db/time.js';
-import { adultAllowed, bad, int, one } from '../queries.js';
+import { adultAllowed, bad, int, one, postersFor } from '../queries.js';
 import { hasAired, isFinalEpisode, shapeTimes, totalEpisodes, type Total } from '../schedule/resolve.js';
 import { addDays, collapseRuns, coverage, eachDay, planRange, validZone, type Range } from '../schedule/window.js';
 import { pick } from '../shape.js';
@@ -56,6 +56,7 @@ type Row = {
   anilistId: number; type: 'sub' | 'dub'; episode: number; airingAt: Date | null; dateKnown: boolean; originalAt: Date | null; delayed: boolean; confirmed: boolean; timeKnown: boolean;
   day: string; orinkuId: number; slug: string; title: any; coverImage: any; format: string | null; status: string | null; isAdult: boolean;
   anilistTotal: number | null; anilinkTotal: number | null; dub: 'dubbed' | 'incomplete' | null;
+  poster?: string | null;
 };
 
 async function entriesBetween(c: Context, zone: string, type: 'sub' | 'dub' | 'all', range: Range) {
@@ -74,13 +75,15 @@ async function entriesBetween(c: Context, zone: string, type: 'sub' | 'dub' | 'a
       AND e.airing_at < ((${range.to}::date + 1)::timestamp AT TIME ZONE ${zone})
     ORDER BY e.airing_at, a.popularity DESC NULLS LAST, e.anilist_id, e.type, e.episode
     LIMIT ${CAP + 1}`;
-  return { rows: rows.slice(0, CAP).map((r) => ({ ...r, airingAt: toDate(r.airingAt), originalAt: toDate(r.originalAt) })), truncated: rows.length > CAP };
+  const kept = rows.slice(0, CAP);
+  const posters = await postersFor(kept.map((r) => r.orinkuId));
+  return { rows: kept.map((r) => ({ ...r, airingAt: toDate(r.airingAt), originalAt: toDate(r.originalAt), poster: posters.get(r.orinkuId) ?? null })), truncated: rows.length > CAP };
 }
 
 const animeOf = (r: Row, total: Total) => ({
   id: r.anilistId, orinkuId: r.orinkuId, slug: r.slug,
   title: pick(r.title ?? {}, ['romaji', 'english', 'native']),
-  coverImage: pick(r.coverImage ?? {}, ['large', 'extraLarge', 'color']),
+  coverImage: { ...pick(r.coverImage ?? {}, ['large', 'extraLarge', 'color']), poster: r.poster ?? null },
   format: r.format, status: r.status, isAdult: r.isAdult,
   totalEpisodes: total.total, totalEpisodesSource: total.source,
   hasDub: r.dub !== null, dubPartial: r.dub === 'incomplete'

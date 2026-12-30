@@ -117,7 +117,7 @@ export const SAMPLES = {
   "slug": "cowboy-bebop-1a2b3",
   "title": { "romaji": "Cowboy Bebop", "english": "Cowboy Bebop", "native": "カウボーイビバップ" },
   "bannerImage": "https://…",
-  "coverImage": { "large": "https://…", "extraLarge": "https://…", "color": "#f1785d" },
+  "coverImage": { "large": "https://…", "extraLarge": "https://…", "color": "#f1785d", "poster": "https://…" },
   "format": "TV", "season": "SPRING", "seasonYear": 1998,
   "episodes": 26, "duration": 24, "status": "FINISHED",
   "averageScore": 86, "meanScore": 86, "popularity": 400000, "favourites": 28000,
@@ -140,7 +140,7 @@ export const SAMPLES = {
   tooltip: `{
   "id": 1, "orinkuId": 1, "slug": "cowboy-bebop-1a2b3",
   "title": { "romaji": "Cowboy Bebop", "english": "Cowboy Bebop", "native": "カウボーイビバップ" },
-  "coverImage": { "large": "https://…", "extraLarge": "https://…", "color": "#f1785d" },
+  "coverImage": { "large": "https://…", "extraLarge": "https://…", "color": "#f1785d", "poster": "https://…" },
   "bannerImage": "https://…",
   "description": "…",
   "genres": ["Action", "Sci-Fi"],

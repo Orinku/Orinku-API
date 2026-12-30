@@ -38,7 +38,7 @@ function endpoint(ep) {
 const link = (href, textContent) => el('li', {}, el('a', { href, textContent }));
 const nav = $('#nav');
 const heading = (title, items) => el('div', {}, el('strong', { textContent: title }), el('ul', {}, ...items));
-nav.append(heading('Guide', [link('#start', 'Getting started'), link('#ids', 'Ids'), link('#paging', 'Paging'), link('#adult', 'Adult titles'), link('#compact', 'Compact responses')]));
+nav.append(heading('Guide', [link('#start', 'Getting started'), link('#ids', 'Ids'), link('#paging', 'Paging'), link('#adult', 'Adult titles'), link('#compact', 'Compact responses'), link('#posters', 'Posters')]));
 for (const [key, title, list] of GROUPS) {
   $('#groups').append(el('div', { className: 'group' }, el('h3', { id: key, textContent: title }), ...list.map(endpoint)));
   nav.append(heading(title, list.map((ep) => { const li = link('#' + slugify(ep.path), ep.path); li.dataset.ep = slugify(ep.path); return li; })));

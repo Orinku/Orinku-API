@@ -68,6 +68,12 @@ export function pickArtworks(artworks: Artwork[] | null | undefined): PickedArt 
   };
 }
 
+/** The poster shown next to AniList's cover: AniLink's best one from TMDB or TheTVDB. English first, then untagged, then provider score, then size. Null when there is none. */
+export function pickPoster(artworks: Artwork[] | null | undefined): string | null {
+  const posters = usable(artworks ?? []).filter((a) => a.type === 'poster' && (a.source === 'tmdb' || a.source === 'tvdb'));
+  return pickBest(posters, (a) => [langRank(a.language), a.score ?? 0, a.width ?? 0]);
+}
+
 /** Up to `max` distinct backgrounds for a detail-page gallery (text-free and wide first). */
 export function backgroundGallery(artworks: Artwork[] | null | undefined, max = 8): string[] {
   const seen = new Set<string>();

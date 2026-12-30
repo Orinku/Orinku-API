@@ -3,6 +3,7 @@ import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
 import { adultAllowed, bad, int, one, tidyLinks, tooltip, withIds } from '../queries.js';
 import { totalEpisodes } from '../schedule/resolve.js';
+import { pickPoster } from '../art.js';
 import { freshAiring, ordered, pick, RELATION_ROUTE, REC_ROUTE, strictEdges, strictInfo, strictRecs } from '../shape.js';
 
 export const detail = new Hono();
@@ -25,6 +26,7 @@ detail.get('/info/:id', async (c) => {
   delete media._extrasAt;
   freshAiring(media);
   const [art] = await sql`SELECT artworks, trailers FROM anime_anilink WHERE orinku_id = ${row.orinkuId}`;
+  media.coverImage = { ...(media.coverImage ?? {}), poster: pickPoster(art?.artworks) };
   delete media.characters?.pageInfo;
   delete media.recommendations?.pageInfo;
   for (const e of media.characters?.edges ?? []) e.voiceActors = (e.voiceActors ?? []).filter((v: Json) => v.languageV2 === 'Japanese');
@@ -145,7 +147,7 @@ detail.get('/anime/:id/recommendations', async (c) => {
   const { items, meta } = await paged(c, 'recommendations', 'nodes');
   const holder: Json = { recommendations: { nodes: items } };
   await tidyLinks([holder], adultAllowed(c));
-  const nodes = strictRecs(holder.recommendations.nodes, REC_ROUTE, ['large', 'extraLarge'], strict);
+  const nodes = strictRecs(holder.recommendations.nodes, REC_ROUTE, ['large', 'extraLarge', 'poster'], strict);
   return c.json({ ...meta, recommendations: ordered(nodes, 'recommendations.nodes') });
 });
 
@@ -153,7 +155,7 @@ detail.get('/anime/:id/relations', async (c) => {
   const { p, perPage } = paging(c);
   const media = withIds(await one(c));
   await tidyLinks([media], adultAllowed(c));
-  const edges = ordered(strictEdges(media.relations?.edges, RELATION_ROUTE, ['large'], strict), 'relations.edges');
+  const edges = ordered(strictEdges(media.relations?.edges, RELATION_ROUTE, ['large', 'poster'], strict), 'relations.edges');
   const title = ordered(strict ? pick(media.title ?? {}, ['romaji', 'english']) : media.title, 'title');
   const out = { id: media.id, title, relations: edges };
   if (perPage === null) return c.json(out);

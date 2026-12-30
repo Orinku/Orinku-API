@@ -34,7 +34,7 @@ app.use('*', async (c, next) => {
 const { url, token, ttlSeconds, shortTtlSeconds, prefix } = Config.upstash;
 if (url && token) {
   // The settings are part of the key, so changing one never serves answers built with the old value.
-  app.use('*', upstashCache({ url, token, ttlSeconds, shortTtlSeconds, prefix: `${prefix}:v1:${Number(Config.includeAdult)}${Number(Config.strictShape)}` }));
+  app.use('*', upstashCache({ url, token, ttlSeconds, shortTtlSeconds, prefix: `${prefix}:v2:${Number(Config.includeAdult)}${Number(Config.strictShape)}` }));
 }
 app.route('/', lists);
 app.route('/', scheduleRoutes);

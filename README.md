@@ -100,6 +100,8 @@ When a feed and AniList disagree about a coming episode, the source that moved m
 
 **`/count/{id}`** now takes the highest of the episode feed, the schedule (aired episodes) and, for a finished title, its total episodes (sub only). It adds `source` (`feed`, `schedule` or `finished`).
 
+**Posters.** Every `coverImage` the API returns (lists, collections, `/schedule*` entries, `/info`, `/info/{id}/tooltip`, and the titles inside relations and recommendations) also has `coverImage.poster`: AniLink's best poster whose source is `tmdb` or `tvdb`, ranked English first, then untagged, then by provider score and width. It is `null` when AniLink has none. The low-resolution catalog poster (`aod`) and `ani-zip` posters are never used. Code: `pickPoster` in `src/art.ts`, `postersFor` in `src/queries.ts`.
+
 Trending, popular, recent, upcoming and spotlight results also carry `background`, `logos` (`english`, `japanese`) and up to 3 `trailers`.
 
 ## 🗜️ Compression

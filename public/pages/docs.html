@@ -19,6 +19,7 @@
         <div id="adult"><dt>Adult titles</dt><dd><p>Hidden unless you send <code>isAdult=true</code>, and only when the server runs with <code>INCLUDE_ADULT=true</code>.</p></dd></div>
         <div id="compact"><dt>Compact responses</dt><dd><p>With <code>API_COMPACT_RESPONSES=true</code>, the default, related titles, characters and cover images carry fewer fields. Set it to <code>false</code> on the server for everything.</p></dd></div>
         <div id="caching"><dt>Caching and CORS</dt><dd><p>Successful answers may be cached for 60 seconds (health checks are never cached). Browsers on any origin can call the API unless the server limits <code>CORS_ORIGINS</code>.</p></dd></div>
+        <div id="posters"><dt>Posters</dt><dd><p>Wherever a title carries a <code>coverImage</code>, it also has <code>coverImage.poster</code>: the best poster from AniLink that came from TMDB or TheTVDB. English first, then untagged, then by provider score and size. It is <code>null</code> when AniLink has none. <code>large</code>, <code>extraLarge</code> and <code>color</code> are still AniList's.</p></dd></div>
         <div id="partial"><dt>Partial details</dt><dd><p><code>/info</code>, characters and recommendations send an <code>X-Index-Status</code> header. <code>partial</code> means the indexer has not collected everything for that title yet.</p></dd></div>
       </dl>
     </section>

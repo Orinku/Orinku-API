@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Hono, type Context } from 'hono';
 import { Config } from '../config.js';
 import { metaSql as sql } from '../db/clients.js';
-import { adultAllowed, bad, int, orderBy, page, withIds, withMedia, type Row, type Where } from '../queries.js';
+import { adultAllowed, bad, int, orderBy, page, withMedia, withPosters, type Where } from '../queries.js';
 import { slim } from '../shape.js';
 
 export const lists = new Hono();
@@ -20,6 +20,12 @@ async function slimPage(c: Context, q: Query) {
   if (q.status) where.push(sql`status = ${q.status.toUpperCase()}`);
   const data = await page(where, q.order ?? orderBy(q.sort ?? 'POPULARITY_DESC'), int(c, 'page', 1, 100000), int(c, 'per_page', q.perPage, 50), adultAllowed(c));
   return { ...data, results: data.results.map((x) => slim(x, { tags: q.tags, description: q.description, color: q.color, strict })) };
+}
+
+/** A page of results with AniLink's poster added. Collections get theirs from withMedia instead. */
+async function postered(c: Context, q: Query) {
+  const data = await slimPage(c, q);
+  return { ...data, results: await withPosters(data.results) };
 }
 
 function filters(c: Context): Where {
@@ -45,12 +51,12 @@ function required(c: Context): string {
 }
 
 // Results leave out tags; use /multi-search or /info/{id} for those.
-lists.get('/search', async (c) => c.json(await slimPage(c, { search: required(c), perPage: 20, tags: false, color: true })));
+lists.get('/search', async (c) => c.json(await postered(c, { search: required(c), perPage: 20, tags: false, color: true })));
 
 // Search and filter in one: every parameter is optional and they all combine.
 lists.get('/multi-search', async (c) => {
   if (c.req.query('q') === '') throw bad('q must not be empty', 422);
-  return c.json(await slimPage(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage: 30, color: true }));
+  return c.json(await postered(c, { search: c.req.query('q'), where: filters(c), status: c.req.query('status'), sort: c.req.query('sort'), perPage: 30, color: true }));
 });
 
 // A-Z list: reads the stored az_bucket and title_key columns (see schema.ts) through the anime_az_idx index,
@@ -60,7 +66,7 @@ const OTHER = 'other';
 lists.get('/az-list/:letter', async (c) => {
   const letter = (c.req.param('letter') ?? '').toLowerCase();
   if (letter !== OTHER && !/^[a-z]$/.test(letter)) throw bad(`letter must be a single letter A-Z, or ${OTHER}`, 422);
-  const data = await slimPage(c, { where: [sql`az_bucket = ${letter}`], order: 'title_key, anilist_id', perPage: 20, tags: false, color: true });
+  const data = await postered(c, { where: [sql`az_bucket = ${letter}`], order: 'title_key, anilist_id', perPage: 20, tags: false, color: true });
   return c.json({ letter: letter === OTHER ? OTHER : letter.toUpperCase(), ...data });
 });
 

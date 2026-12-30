@@ -16,7 +16,7 @@
     "sync:schedule": "tsx src/sync/run-schedule.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate.ts",
-    "test": "tsx test/spine.test.ts && tsx test/schedule.test.ts && tsx test/compress.test.ts && tsx test/upstash.test.ts"
+    "test": "tsx test/spine.test.ts && tsx test/schedule.test.ts && tsx test/compress.test.ts && tsx test/art.test.ts && tsx test/upstash.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",

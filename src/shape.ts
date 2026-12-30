@@ -17,7 +17,7 @@ const BY_PATH = words({
   stats: 'scoreDistribution statusDistribution', 'stats.scoreDistribution': 'score amount', 'stats.statusDistribution': 'status amount'
 });
 const BY_KEY = words({
-  title: 'romaji english native', coverImage: 'large extraLarge medium color', trailer: 'id site thumbnail',
+  title: 'romaji english native', coverImage: 'large extraLarge medium color poster', trailer: 'id site thumbnail',
   nextAiringEpisode: 'episode airingAt timeUntilAiring', startDate: 'year month day', endDate: 'year month day',
   pageInfo: 'total currentPage hasNextPage perPage', name: 'full native userPreferred', image: 'large medium'
 });
@@ -81,7 +81,7 @@ export function strictInfo(m: Json, strict: boolean): Json {
     if (e.node?.name) e.node.name = pick(e.node.name, ['full', 'native']);
     if (e.node?.image) e.node.image = pick(e.node.image, ['large']);
   }
-  if (m.relations) m.relations.edges = strictEdges(m.relations.edges, RELATION_INFO, ['large'], true);
-  if (m.recommendations) m.recommendations.nodes = strictRecs(m.recommendations.nodes, REC_INFO, ['large'], true);
+  if (m.relations) m.relations.edges = strictEdges(m.relations.edges, RELATION_INFO, ['large', 'poster'], true);
+  if (m.recommendations) m.recommendations.nodes = strictRecs(m.recommendations.nodes, REC_INFO, ['large', 'poster'], true);
   return m;
 }

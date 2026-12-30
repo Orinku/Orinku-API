@@ -2,7 +2,7 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { Config } from './config.js';
-import { pickMedia } from './art.js';
+import { pickMedia, pickPoster } from './art.js';
 import { metaSql as sql } from './db/clients.js';
 import { ordered } from './shape.js';
 
@@ -77,15 +77,42 @@ export async function one(c: Context): Promise<Row & { anilistId: number }> {
 /** Only backgrounds and logos leave the database: a title can have far more posters and stills. */
 const headerArt = sql`jsonb_path_query_array(l.artworks, '$[*] ? (@.type == "background" || @.type == "logo")')`;
 
-/** Adds background, logos and trailers to each result of a schedule or collection, with one query. */
+/** The TMDB and TheTVDB posters of a title, cut down to what ranking needs. NULL when there are none. */
+const posterArt = sql`(
+  SELECT jsonb_agg(jsonb_build_object('url', p->'url', 'language', p->'language', 'score', p->'score', 'width', p->'width', 'type', p->'type', 'source', p->'source'))
+  FROM jsonb_path_query(l.artworks, '$[*] ? (@.type == "poster" && (@.source == "tmdb" || @.source == "tvdb"))') p)`;
+
+/** `coverImage` with AniLink's poster added after AniList's own keys. */
+const withPoster = (x: Json, poster: string | null): Json => ({ ...x, coverImage: { ...(x.coverImage ?? {}), poster } });
+
+/** Best TMDB or TheTVDB poster per Orinku id, one query for any number of titles. */
+export async function postersFor(orinkuIds: number[]): Promise<Map<number, string | null>> {
+  const ids = [...new Set(orinkuIds)];
+  if (ids.length === 0) return new Map();
+  const rows = await sql<{ id: number; posters: any }[]>`
+    SELECT l.orinku_id AS id, ${posterArt} AS posters FROM anime_anilink l
+    WHERE l.orinku_id = ANY(${sql.array(ids, 1007)}::int[])`;
+  return new Map(rows.map((r) => [r.id, pickPoster(r.posters)]));
+}
+
+/** Adds `coverImage.poster` to each result of a list. */
+export async function withPosters(results: Json[]): Promise<Json[]> {
+  const posters = await postersFor(results.map((x) => x.orinkuId));
+  return results.map((x) => withPoster(x, posters.get(x.orinkuId) ?? null));
+}
+
+/** Adds background, logos and trailers, and `coverImage.poster`, to each result of a schedule or collection, with one query. */
 export async function withMedia(results: Json[]): Promise<Json[]> {
   if (results.length === 0) return results;
-  const rows = await sql<{ id: number; artworks: any; trailers: any; trailer: any }[]>`
-    SELECT a.orinku_id AS id, ${headerArt} AS artworks, l.trailers, a.payload->'trailer' AS trailer
+  const rows = await sql<{ id: number; artworks: any; trailers: any; trailer: any; posters: any }[]>`
+    SELECT a.orinku_id AS id, ${headerArt} AS artworks, l.trailers, a.payload->'trailer' AS trailer, ${posterArt} AS posters
     FROM anime a LEFT JOIN anime_anilink l USING (orinku_id)
     WHERE a.orinku_id = ANY(${sql.array(results.map((x) => x.orinkuId), 1007)}::int[])`;
-  const media = new Map(rows.map((r) => [r.id, pickMedia(r.artworks, r.trailers, r.trailer)]));
-  return results.map((x) => ({ ...x, ...(media.get(x.orinkuId) ?? pickMedia(null, null, null)) }));
+  const media = new Map(rows.map((r) => [r.id, { ...pickMedia(r.artworks, r.trailers, r.trailer), poster: pickPoster(r.posters) }]));
+  return results.map((x) => {
+    const { poster, ...extra } = media.get(x.orinkuId) ?? { ...pickMedia(null, null, null), poster: null };
+    return { ...withPoster(x, poster), ...extra };
+  });
 }
 
 /** The hover card: one query that reads only the fields it returns. */
@@ -97,16 +124,16 @@ export async function tooltip(c: Context): Promise<Json> {
       a.payload->'status' AS status, a.payload->'episodes' AS episodes, a.payload->'seasonYear' AS "seasonYear",
       a.payload->'averageScore' AS "averageScore", a.payload->'meanScore' AS "meanScore",
       a.payload->'nextAiringEpisode' AS "nextAiringEpisode", a.payload->'trailer' AS trailer,
-      ${headerArt} AS artworks, l.trailers
+      ${headerArt} AS artworks, l.trailers, ${posterArt} AS posters
     FROM (SELECT * FROM anime WHERE ${clause([idMatch(c)], adultAllowed(c))}) a
     LEFT JOIN anime_anilink l USING (orinku_id)`;
   if (!r) throw bad('Anime not found', 404);
-  const { artworks, trailers, trailer, ...fields } = r;
+  const { artworks, trailers, trailer, posters, ...fields } = r;
   const { background, trailers: best } = pickMedia(artworks, trailers, trailer);
-  return { ...ordered(fields), background, trailers: best };
+  return { ...ordered({ ...fields, coverImage: { ...(fields.coverImage ?? {}), poster: pickPoster(posters) } }), background, trailers: best };
 }
 
-/** Drops adult titles from stored relations / recommendations, and fills missing cover colours. */
+/** Drops adult titles from stored relations / recommendations, fills missing cover colours, and adds each cover's AniLink poster. */
 export async function tidyLinks(items: Json[], adult: boolean): Promise<void> {
   const refs = (x: Json): Json[] => [
     ...(x.relations?.edges ?? []).map((e: Json) => e.node),
@@ -114,12 +141,15 @@ export async function tidyLinks(items: Json[], adult: boolean): Promise<void> {
   ].filter(Boolean);
   const ids = [...new Set(items.flatMap(refs).map((n) => n.id).filter(Boolean))] as number[];
   if (ids.length === 0) return;
-  const rows = await sql<{ id: number; adult: boolean; color: string | null }[]>`
-    SELECT anilist_id AS id, is_adult AS adult, payload#>>'{coverImage,color}' AS color
-    FROM anime WHERE anilist_id = ANY(${sql.array(ids, 1007)}::int[])`;
-  const known = new Map(rows.map((r) => [r.id, r]));
+  const rows = await sql<{ id: number; adult: boolean; color: string | null; posters: any }[]>`
+    SELECT a.anilist_id AS id, a.is_adult AS adult, a.payload#>>'{coverImage,color}' AS color, ${posterArt} AS posters
+    FROM anime a LEFT JOIN anime_anilink l USING (orinku_id)
+    WHERE a.anilist_id = ANY(${sql.array(ids, 1007)}::int[])`;
+  const known = new Map(rows.map((r) => [r.id, { ...r, poster: pickPoster(r.posters) }]));
   for (const n of items.flatMap(refs)) {
-    if (n.coverImage && !('color' in n.coverImage) && known.has(n.id)) n.coverImage.color = known.get(n.id)!.color;
+    if (!n.coverImage) continue;
+    if (!('color' in n.coverImage) && known.has(n.id)) n.coverImage.color = known.get(n.id)!.color;
+    n.coverImage.poster = known.get(n.id)?.poster ?? null;
   }
   if (adult) return;
   const hidden = (n: Json | undefined) => Boolean(n && (n.isAdult || known.get(n.id)?.adult));
