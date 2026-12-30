@@ -91,7 +91,11 @@ show('1', ++seq, true);
 const open = (key) => { location.href = '/explore#title=' + encodeURIComponent(key); };
 getJson('/trending?per_page=10').then(({ results }) => {
   $('#rail').replaceChildren(...results.map((a) => poster(a, open)));
-}, () => { $('#rail').replaceChildren(el('p', { className: 'soft', textContent: 'The API did not answer. Check the status page.' })); });
+  $('#rail').ariaBusy = 'false';
+}, () => {
+  $('#rail').replaceChildren(el('p', { className: 'soft', textContent: 'The API did not answer. Check the status page.' }));
+  $('#rail').ariaBusy = 'false';
+});
 
 getJson('/health', 25000, { cache: 'no-store' }).then((h) => {
   if (!h.counts) return;

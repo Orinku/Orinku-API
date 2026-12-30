@@ -36,7 +36,7 @@ async function check(attempt = 1) {
   }
   try {
     const h = await getJson('/health', 25000, { cache: 'no-store' });
-    if (h.status === 'ok') setPill('All systems working', 'ok');
+    if (h.status === 'ok') setPill('All working', 'ok');
     else if (h.status === 'degraded') setPill('A data source has a problem', 'warn');
     else setPill('Service down', 'bad');
     for (const [sel, key] of DBS) {

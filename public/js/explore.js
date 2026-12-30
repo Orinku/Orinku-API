@@ -20,6 +20,7 @@ function pager({ grid, empty, more, url }) {
     const mine = ++state.seq;
     if (reset) { state.page = 1; grid.replaceChildren(); empty.hidden = true; more.hidden = true; }
     more.disabled = true;
+    grid.ariaBusy = 'true';
     try {
       const body = await getJson(state.url(state.page));
       if (mine !== state.seq) return;
@@ -31,7 +32,9 @@ function pager({ grid, empty, more, url }) {
       if (mine !== state.seq) return;
       empty.textContent = 'The API did not answer. Check the status page and try again.';
       empty.hidden = false;
-    } finally { more.disabled = false; }
+    } finally {
+      if (mine === state.seq) { more.disabled = false; grid.ariaBusy = 'false'; }
+    }
   };
   more.addEventListener('click', () => { state.page += 1; state.load(false); });
   return state;
